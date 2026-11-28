@@ -26,7 +26,8 @@ The sheet covers:
 3. Everyone's sheet then syncs live:
    - **Party:** each player's HP, prayer, special energy, AC and status
    - **Table feed:** every roll and action, with names
-   - **Turn order:** built from initiative rolls. End turn passes to the next player and the round counter goes up.
+   - **Turn order:** built from initiative rolls. End turn passes to the next player and the round counter goes up. The DM can type anyone's initiative into the turn order, and **Add everyone** puts the whole table in it.
+   - **Real dice:** players can type an initiative they rolled themselves. The DM's **Adjust** button on each player changes their initiative, HP (or applies damage and healing), prayer, special energy, exhaustion and death saves, for rolls made at the table or to fix mistakes. Changes show in the feed, and reach players who are offline when they come back.
    - **Enemies:** players see names and whether an enemy is bloodied or down. Only the DM sees HP and AC. Picking a bloodied enemy as your target turns on Blood for Bandos.
    - **Priest prayers on allies:** they apply to the ally's own AC and damage.
    - **DM dice:** public or secret rolls.

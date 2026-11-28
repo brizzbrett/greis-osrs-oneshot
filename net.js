@@ -84,7 +84,7 @@ const api = {
     for (const id of playerIds) fwd[`forward/${id}`] = next;
     await update(ref(db, `rooms/${old}`), fwd);
     // Clear the old room's contents; only the closed flag, the removed list and the private pointers stay
-    const clear = { log: null, enemies: null, dm: null, buffs: null };
+    const clear = { log: null, enemies: null, dm: null, buffs: null, adjust: null };
     for (const id of playerIds) clear[`players/${id}`] = null;
     await update(ref(db, `rooms/${old}`), clear).catch(() => {});
     return next;
@@ -113,11 +113,17 @@ const api = {
     if (h.dm) watch(roomRef("dm"), v => h.dm(v));
     if (h.kickedList) watch(roomRef("kicked"), v => h.kickedList(v));
     if (h.kicked) unsubs.push(onValue(roomRef(`kicked/${uid}`), s => h.kicked(s.exists()), () => {}));
+    if (h.adjust) watch(roomRef(`adjust/${uid}`), v => h.adjust(v));
+    if (h.adjustAll) watch(roomRef("adjust"), v => h.adjustAll(v));
     if (h.forward) unsubs.push(onValue(roomRef(`forward/${uid}`), s => { if (s.val()) h.forward(s.val()); }, () => {}));
   },
 
   // DM: take a player out of the room and keep them out (the rules stop them writing anything)
-  kick(id, name) { return update(roomRef(), { [`kicked/${id}`]: { name: name || "", at: serverTimestamp() }, [`players/${id}`]: null, [`buffs/${id}`]: null }); },
+  kick(id, name) { return update(roomRef(), { [`kicked/${id}`]: { name: name || "", at: serverTimestamp() }, [`players/${id}`]: null, [`buffs/${id}`]: null, [`adjust/${id}`]: null }); },
+
+  // DM: ask a player's page to change their sheet (it's theirs to write, so their page applies it and clears the request)
+  adjustPlayer(id, set) { return push(roomRef(`adjust/${id}`), { set, by: uid, ts: serverTimestamp() }); },
+  clearAdjust(id) { return set(roomRef(`adjust/${uid}/${id}`), null); },
   unkick(id) { return set(roomRef(`kicked/${id}`), null); },
   // Stop the "went offline" write that would otherwise recreate a removed player's entry
   dropPresence() {

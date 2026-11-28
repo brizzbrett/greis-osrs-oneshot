@@ -24,6 +24,14 @@
           ".write": "auth != null && root.child('rooms').child($room).child('meta/dm').val() === auth.uid",
           "$uid": { ".read": "auth != null && auth.uid === $uid" }
         },
+        "adjust": {
+          ".read": "auth != null && root.child('rooms').child($room).child('meta/dm').val() === auth.uid",
+          ".write": "auth != null && root.child('rooms').child($room).child('meta/dm').val() === auth.uid",
+          "$uid": {
+            ".read": "auth != null && auth.uid === $uid && !root.child('rooms').child($room).child('kicked').child(auth.uid).exists()",
+            "$id": { ".write": "auth != null && auth.uid === $uid && !newData.exists()" }
+          }
+        },
         "log": {
           ".read": "auth != null && !root.child('rooms').child($room).child('kicked').child(auth.uid).exists()",
           ".write": "auth != null && root.child('rooms').child($room).child('meta/dm').val() === auth.uid",

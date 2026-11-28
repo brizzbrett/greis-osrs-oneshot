@@ -743,6 +743,11 @@ mark { background: color-mix(in srgb, var(--spec) 35%, transparent); color: inhe
 .act-edit textarea { width: 100%; resize: vertical; min-height: 0; height: auto; }
 .enemy.editing { grid-column: 1 / -1; }
 .stat-boxes label { display: inline-flex; align-items: center; gap: 4px; }
+.oi-in { width: 3.2em; text-align: center; padding: 1px 4px; }
+.init-row { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.pc.editing { grid-column: 1 / -1; }
+.p-adjust { margin-top: 6px; padding-top: 8px; border-top: 1px solid var(--line); }
+.p-adjust label { display: inline-flex; align-items: center; gap: 4px; }
 .kicked-list { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
 .en-more { font-size: 0.8rem; }
 .en-more .sb-row { list-style: none; margin-left: -1.1em; display: flex; align-items: center; gap: 8px; }
@@ -1238,6 +1243,8 @@ mark { background: color-mix(in srgb, var(--spec) 35%, transparent); color: inhe
       dm: role === "dm" ? v => { net.dm = v || {}; scheduleRender(); } : null,
       kickedList: role === "dm" ? v => { net.kicked = v || {}; scheduleRender(); } : null,
       kicked: role !== "dm" ? gone => { if (gone && net.code === code) kickedOut(); } : null,
+      adjust: role !== "dm" ? v => { if (net.code === code) applyAdjust(v); } : null,
+      adjustAll: role === "dm" ? v => { net.adjPending = v || {}; scheduleRender(); } : null,
       forward: role !== "dm" ? next => {
         if (net.code !== code || next === code) return;
         net.api.dropPresence();
@@ -1251,6 +1258,44 @@ mark { background: color-mix(in srgb, var(--spec) 35%, transparent); color: inhe
     ui.sessOpen = false;
     render();
   }
+  // A change the DM made to this player's sheet. Logged to the table feed so everyone can see what changed.
+  function applyAdjust(v) {
+    if (!v || !state.cls) return;
+    net.adjDone = net.adjDone || new Set();
+    const list = Object.entries(v).filter(([id]) => !net.adjDone.has(id)).sort((a, b) => ((a[1] || {}).ts || 0) - ((b[1] || {}).ts || 0));
+    if (!list.length) return;
+    snapshot();
+    const msgs = [], num = (x, lo, hi) => clamp(toInt(x), lo, hi);
+    for (const [aid, a] of list) {
+      net.adjDone.add(aid);
+      const s = (a && a.set) || {};
+      if ("init" in s) {
+        const before = state.init;
+        state.init = s.init === null || s.init === "" ? null : num(s.init, -20, 99);
+        msgs.push(`initiative ${before === null || before === undefined ? "–" : before} → ${state.init === null ? "–" : state.init}`);
+      }
+      if ("hp" in s) { const b = state.hp; state.hp = num(s.hp, 0, 999); msgs.push(`HP ${b} → ${state.hp}`); }
+      if ("hpDelta" in s) {
+        const b = state.hp, dl = toInt(s.hpDelta);
+        state.hp = dl < 0 ? Math.max(0, b + dl) : clamp(b + dl, 0, Math.max(hpMax(), b));
+        msgs.push(`${dl < 0 ? `${-dl} damage` : `healed ${dl}`} (HP ${b} → ${state.hp})`);
+      }
+      if ("pp" in s) { const b = state.pp; state.pp = num(s.pp, 0, 999); msgs.push(`prayer ${b} → ${state.pp}`); }
+      if ("spec" in s) { const b = state.spec; state.spec = num(s.spec, 0, 100); msgs.push(`special ${b}% → ${state.spec}%`); }
+      if ("exh" in s) { const b = state.exh | 0; state.exh = num(s.exh, 0, 6); msgs.push(`exhaustion ${b} → ${state.exh}`); }
+      if (s.death && typeof s.death === "object") {
+        state.death = { s: num(s.death.s, 0, 3), f: num(s.death.f, 0, 3) };
+        msgs.push(`death saves ${state.death.s} passed, ${state.death.f} failed`);
+      }
+      net.api.clearAdjust(aid).catch(() => {});
+    }
+    if (!msgs.length) { history.pop(); return; }
+    log(`DM adjustment: ${msgs.join(", ")}`);
+    persist();
+    render();
+    toast(`The DM updated your sheet: ${msgs.join(", ")}`);
+  }
+
   function kickedOut() {
     const code = net.code;
     net.api.dropPresence();
@@ -1279,6 +1324,23 @@ mark { background: color-mix(in srgb, var(--spec) 35%, transparent); color: inhe
     const cur = o[net.meta.turn | 0];
     [o[i], o[j]] = [o[j], o[i]];
     net.api.setMeta({ order: o, turn: Math.max(0, o.indexOf(cur)), turnId: cur ? cur.id : null });
+  }
+  // DM typed an initiative into the turn order. Enemies are the DM's to change; a player's goes to their page.
+  function setOrderInit(key, raw) {
+    if (!isDM()) return;
+    const [k, id] = String(key).split(":"), v = String(raw).trim();
+    if (v !== "" && !/^-?\d+$/.test(v)) { toast("Initiative should be a whole number"); render(); return; }
+    const n = v === "" ? null : clamp(parseInt(v, 10), -20, 99);
+    if (k === "e") {
+      const en = enemyPub(id);
+      if (!en || en.init === n) return;
+      net.api.patchEnemy(id, { init: n }, null);
+      pushShared(`${en.name} initiative ${n === null ? "cleared" : n} (typed by the DM)`, true);
+    } else {
+      const p = (net.players || {})[id];
+      if (!p || p.init === n) return;
+      net.api.adjustPlayer(id, { init: n }).then(() => toast(`Initiative ${n === null ? "cleared" : n} sent to ${p.name || "them"}`)).catch(() => toast("Couldn't send that. The database rules need the update for DM adjustments"));
+    }
   }
   function hurtEnemy(id, delta) {
     const en = enemyPub(id), pv = ((net.dm && net.dm.enemies) || {})[id];
@@ -2052,7 +2114,7 @@ mark { background: color-mix(in srgb, var(--spec) 35%, transparent); color: inhe
       rows.push(row("Holy book", "Fully restore your prayer points once a day.", btn("holybook", null, state.daily.holybook ? "Used today" : "Restore prayer", "tiny", !!state.daily.holybook)));
     }
     return `<section class="panel" aria-labelledby="h-abil">
-      <div class="panel-head"><h2 id="h-abil">${cdef().name} abilities</h2>${btn("initiative", null, `Roll initiative (${fmt(initBonus())})`, "tiny")}</div>
+      <div class="panel-head"><h2 id="h-abil">${cdef().name} abilities</h2><span class="init-row">${btn("initiative", null, `Roll initiative (${fmt(initBonus())})`, "tiny")}<input id="u-initIn" type="text" inputmode="numeric" data-ui="initIn" value="${esc(ui.initIn || "")}" placeholder="or type" aria-label="Initiative you rolled yourself, bonus included" style="width:4.5em">${btn("init-set", null, "Set", "tiny")}</span></div>
       <div class="weapon">${rows.join("")}</div>
     </section>`;
   }
@@ -2429,7 +2491,7 @@ mark { background: color-mix(in srgb, var(--spec) 35%, transparent); color: inhe
       if (p && p.hp <= 0) tags.push((p.death || {}).f >= 3 ? ["dead", "dead"] : ["down", "down"]);
       if (p && !p.online) tags.push(["", "offline"]);
       return `<li class="${i === t ? "current" : ""}${isP ? "" : " enemy"}">
-        <span class="num oi">${init === null || init === undefined ? "–" : init}</span><span class="on">${esc(entryName(e))}</span>
+        ${dm ? `<input class="num oi oi-in" id="oi-${e.k}-${esc(e.id)}" type="text" inputmode="numeric" data-oinit="${e.k}:${esc(e.id)}" value="${init === null || init === undefined ? "" : init}" placeholder="–" aria-label="Initiative for ${esc(entryName(e))}" title="Type an initiative, then press Enter">` : `<span class="num oi">${init === null || init === undefined ? "–" : init}</span>`}<span class="on">${esc(entryName(e))}</span>
         ${tags.map(([c, l]) => `<span class="otag ${c}">${l}</span>`).join("")}
         ${dm ? `<span class="octl">${btn("ord-up", i, "↑", "icon tiny", i === 0, ` aria-label="Move up"`)}${btn("ord-down", i, "↓", "icon tiny", i === o.length - 1, ` aria-label="Move down"`)}${btn("ord-del", i, "×", "icon tiny danger", false, ` aria-label="Remove from turn order"`)}</span>` : ""}
       </li>`;
@@ -2437,13 +2499,14 @@ mark { background: color-mix(in srgb, var(--spec) 35%, transparent); color: inhe
     let extra = "";
     if (dm) {
       const inO = new Set(o.map(e => e.k + ":" + e.id));
-      const missing = Object.entries(net.players).filter(([id]) => !inO.has("p:" + id)).map(([id, p]) => btn("ord-add", "p:" + id, "+ " + esc(p.name || "Player"), "tiny"))
-        .concat(Object.entries(net.enemies).filter(([id]) => !inO.has("e:" + id)).map(([id, en]) => btn("ord-add", "e:" + id, "+ " + esc(en.name), "tiny")));
+      const missing = Object.entries(net.players).filter(([id, p]) => p && p.cls && !(net.kicked || {})[id] && !inO.has("p:" + id)).map(([id, p]) => btn("ord-add", "p:" + id, "+ " + esc(p.name || "Player"), "tiny"))
+        .concat(Object.entries(net.enemies).filter(([id, en]) => en && !en.down && !inO.has("e:" + id)).map(([id, en]) => btn("ord-add", "e:" + id, "+ " + esc(en.name), "tiny")));
       extra = `<div class="actions">${btn("dm-build", null, "Sort by initiative", "tiny primary")}${btn("dm-end-combat", null, "Clear turn order", "tiny")}</div>
-        ${missing.length ? `<div class="save-grid">${missing.join("")}</div>` : ""}`;
+        ${missing.length ? `<div class="label">Not in the turn order</div><div class="save-grid">${missing.join("")}${missing.length > 1 ? btn("ord-add-all", null, "Add everyone", "tiny primary") : ""}</div>` : ""}
+        ${o.length ? `<p class="small muted" style="margin:0">Type anyone's initiative in their box and press Enter, for example a roll made with real dice. Then Sort by initiative.</p>` : ""}`;
     }
     return `<div class="panel-head"><h2>Turn order</h2><span class="sub">Round <span class="num">${round}</span>${o.length ? ` · ${esc(entryName(o[t]))}'s turn` : ""}</span></div>
-      ${o.length ? `<ol class="order">${rows}</ol>` : `<p class="empty">${dm ? "Have everyone roll initiative, add your enemies and roll theirs, then sort by initiative." : "No turn order yet. Roll initiative from your abilities panel when the DM asks."}</p>`}
+      ${o.length ? `<ol class="order">${rows}</ol>` : `<p class="empty">${dm ? "Have everyone roll initiative, add your enemies and roll theirs, then sort by initiative. For rolls made with real dice, add people below and type their numbers." : "No turn order yet. Roll initiative from your abilities panel when the DM asks."}</p>`}
       ${!dm && myTurn() ? `<p class="small" style="margin:0"><b>It's your turn.</b> Press End turn when you're done.</p>` : ""}
       ${extra}`;
   }
@@ -2454,18 +2517,34 @@ mark { background: color-mix(in srgb, var(--spec) 35%, transparent); color: inhe
       const ac = p.ac || {}, dth = p.death || {};
       let st = "";
       if (p.hp <= 0) st = dth.f >= 3 ? `<span class="otag dead">dead</span>` : dth.s >= 3 ? `<span class="otag">stable</span>` : `<span class="otag down">down · ${dth.s | 0} saved · ${dth.f | 0} failed</span>`;
-      return `<div class="pc${p.online ? "" : " off"}">
+      return `<div class="pc${p.online ? "" : " off"}${isDM() && ui.pAdj === id ? " editing" : ""}">
         <div class="pc-head"><i class="dot${p.online ? " on" : ""}" title="${p.online ? "Online" : "Offline"}"></i><b>${esc(p.name || "Unnamed")}</b><span class="small muted">${esc((CLASSES[p.cls] || {}).name || "")}${id === net.uid ? " · you" : ""}</span>${st}</div>
         ${mbar("HP", p.hp | 0, p.hpMax | 0, "hp")}${mbar("Prayer", p.pp | 0, p.ppMax | 0, "pray")}${mbar("Special", p.spec | 0, 100, "spec")}
         <div class="small muted">AC <span class="num">${ac.melee}/${ac.ranged}/${ac.magic}</span> · ${p.speed} ft${p.exh ? ` · exhaustion ${p.exh}` : ""}${p.init !== null && p.init !== undefined ? ` · init ${p.init}` : ""}</div>
         ${p.prayers ? `<div class="small">Praying: ${esc(Object.values(p.prayers).join(", "))}</div>` : ""}
-        ${isDM() && id !== net.uid ? `<div class="actions">${btn("kick", id, ui.kickArm === id ? "Click again to remove" : "Remove from session", "tiny danger")}</div>` : ""}
+        ${isDM() && ui.pAdj === id ? renderPlayerAdjust(id, p) : ""}
+        ${isDM() && net.adjPending && net.adjPending[id] ? `<div class="small" style="color:var(--spec)">${Object.keys(net.adjPending[id]).length} change waiting for ${esc(p.name || "them")} to come back online</div>` : ""}
+        ${isDM() && id !== net.uid ? `<div class="actions">${ui.pAdj === id ? "" : btn("p-adj", id, "Adjust", "tiny")}${btn("kick", id, ui.kickArm === id ? "Click again to remove" : "Remove from session", "tiny danger")}</div>` : ""}
       </div>`;
     }).join("");
     const gone = isDM() ? Object.entries(net.kicked || {}) : [];
     return `<div class="panel-head"><h2>Party</h2><span class="sub">${ps.filter(([, p]) => p.online).length} online</span></div>
       <div class="party">${cards || `<p class="empty">No one has joined yet.</p>`}</div>
       ${gone.length ? `<div class="kicked-list"><span class="small muted">Removed:</span> ${gone.map(([id, k]) => `<span class="small">${esc((k && k.name) || "Unnamed")}</span> ${btn("unkick", id, "Let back in", "tiny")}`).join(" ")}</div>` : ""}`;
+  }
+
+  // DM editor for one player's numbers. Sends only what changed; the player's page applies it.
+  function renderPlayerAdjust(id, p) {
+    const dr = ui.pDraft || {};
+    const f = (k, label, w, extra) => `<label class="small">${label} <input type="text" inputmode="numeric" id="pa-${k}" data-padj="${k}" value="${esc(dr[k] === undefined || dr[k] === null ? "" : dr[k])}" aria-label="${label}" style="width:${w}">${extra || ""}</label>`;
+    const down = (p.hp | 0) <= 0 || (p.death || {}).s || (p.death || {}).f;
+    return `<div class="en-editor p-adjust">
+      <div class="act-row">${f("amt", "Amount", "3.5em")}${btn("p-hp", id + "~dmg", "Damage", "tiny")}${btn("p-hp", id + "~heal", "Heal", "tiny")}<span class="small muted">applies straight away</span></div>
+      <div class="act-row">${f("init", "Initiative", "3.5em")}${f("hp", "HP", "3.5em", `<span class="muted">/ ${p.hpMax | 0}</span>`)}${f("pp", "Prayer", "3.5em", `<span class="muted">/ ${p.ppMax | 0}</span>`)}${f("spec", "Special %", "3.5em")}${f("exh", "Exhaustion", "2.5em")}</div>
+      ${down ? `<div class="act-row">${f("ds", "Death saves passed", "2.5em")}${f("df", "failed", "2.5em")}</div>` : ""}
+      <p class="small muted" style="margin:0">For rolls made with real dice, or to fix a mistake. Leave initiative blank to clear it.</p>
+      <div class="actions">${btn("p-adj-save", id, "Save changes", "tiny primary")}${btn("p-adj-cancel", null, "Close", "tiny")}</div>
+    </div>`;
   }
 
   function renderFeedBlock(dm) {
@@ -2676,7 +2755,7 @@ mark { background: color-mix(in srgb, var(--spec) 35%, transparent); color: inhe
     const logScroll = logEl ? logEl.scrollTop : 0;
     const keepScroll = ["best-list", "dm-spells", "dm-prayers"].map(id => [id, (document.getElementById(id) || {}).scrollTop || 0]);
     // Keep a half-typed value in a sheet field when a live update redraws the page
-    const keepVal = a && a.id && a.dataset && a.dataset.field && (a.tagName === "INPUT" || a.tagName === "TEXTAREA") ? a.value : null;
+    const keepVal = a && a.id && a.dataset && (a.dataset.field || a.dataset.oinit || a.dataset.padj) && (a.tagName === "INPUT" || a.tagName === "TEXTAREA") ? a.value : null;
 
     if (isDM()) {
       document.getElementById("app").innerHTML = renderDM();
@@ -2852,11 +2931,15 @@ mark { background: color-mix(in srgb, var(--spec) 35%, transparent); color: inhe
     },
     "dm-build": () => {
       if (!isDM()) return;
-      const list = [];
-      for (const [id, p] of Object.entries(net.players)) if (p && p.init !== null && p.init !== undefined) list.push({ k: "p", id, init: p.init, pl: 1 });
-      for (const [id, en] of Object.entries(net.enemies)) if (en.init !== null && en.init !== undefined && !en.down) list.push({ k: "e", id, init: en.init, pl: 0 });
-      if (!list.length) { toast("Nobody has rolled initiative yet"); return; }
-      list.sort((a, b) => b.init - a.init || b.pl - a.pl);
+      const kicked = net.kicked || {}, seen = new Set(), list = [];
+      const initOf = (k, id) => { const x = k === "p" ? net.players[id] : net.enemies[id]; return x && x.init !== null && x.init !== undefined ? x.init : null; };
+      const add = (k, id) => { if (seen.has(k + id)) return; seen.add(k + id); list.push({ k, id, init: initOf(k, id), pl: k === "p" ? 1 : 0, at: list.length }); };
+      for (const e of turnOrder()) if (e.k === "p" ? net.players[e.id] && !kicked[e.id] : net.enemies[e.id] && !net.enemies[e.id].down) add(e.k, e.id);
+      for (const [id, p] of Object.entries(net.players)) if (p && p.cls && !kicked[id] && initOf("p", id) !== null) add("p", id);
+      for (const [id, en] of Object.entries(net.enemies)) if (en && !en.down && initOf("e", id) !== null) add("e", id);
+      if (!list.length) { toast("Nobody has an initiative yet. Roll or type one first"); return; }
+      // Highest first; ties go to players; anyone without a number stays at the bottom in the order they were
+      list.sort((a, b) => (a.init === null) - (b.init === null) || (b.init || 0) - (a.init || 0) || b.pl - a.pl || a.at - b.at);
       const o = list.map(({ k, id }) => ({ k, id }));
       net.api.setMeta({ order: o, turn: 0, round: 1, turnId: o[0].id }).then(() => pushShared(`Turn order: ${o.map(entryName).join(", ")}`));
     },
@@ -2865,6 +2948,13 @@ mark { background: color-mix(in srgb, var(--spec) 35%, transparent); color: inhe
       if (!isDM()) return;
       const [k, id] = String(arg).split(":");
       const o = turnOrder().concat([{ k, id }]);
+      net.api.setMeta({ order: o, turnId: (o[(net.meta && net.meta.turn) | 0] || {}).id || null });
+    },
+    "ord-add-all": () => {
+      if (!isDM()) return;
+      const o = turnOrder().slice(), inO = new Set(o.map(e => e.k + ":" + e.id));
+      for (const [id, p] of Object.entries(net.players)) if (p && p.cls && !(net.kicked || {})[id] && !inO.has("p:" + id)) o.push({ k: "p", id });
+      for (const [id, en] of Object.entries(net.enemies)) if (en && !en.down && !inO.has("e:" + id)) o.push({ k: "e", id });
       net.api.setMeta({ order: o, turnId: (o[(net.meta && net.meta.turn) | 0] || {}).id || null });
     },
     "ord-up": arg => moveOrder(toInt(arg), -1),
@@ -2892,6 +2982,47 @@ mark { background: color-mix(in srgb, var(--spec) 35%, transparent); color: inhe
       if (!isDM()) return;
       const name = ((net.kicked || {})[id] || {}).name || "They";
       net.api.unkick(id).then(() => toast(`${name} can join again with the room code`)).catch(() => toast("Couldn't do that. Check the database rules"));
+    },
+    "p-adj": id => {
+      const p = (net.players || {})[id];
+      if (!isDM() || !p) return;
+      const d0 = { init: p.init === null || p.init === undefined ? "" : String(p.init), hp: String(p.hp | 0), pp: String(p.pp | 0), spec: String(p.spec | 0), exh: String(p.exh | 0), ds: String((p.death || {}).s | 0), df: String((p.death || {}).f | 0) };
+      ui.pAdj = id; ui.pDraft = Object.assign({ amt: ui.pDraft && ui.pDraft.amt || "" }, d0, { orig: d0 });
+      render();
+    },
+    "p-adj-cancel": () => { ui.pAdj = null; ui.pDraft = null; render(); },
+    "p-hp": arg => {
+      const [id, how] = String(arg).split("~"), dr = ui.pDraft, p = (net.players || {})[id];
+      if (!isDM() || !dr || !p) return;
+      const n = toInt(dr.amt);
+      if (!(n > 0)) { toast("Type an amount first"); return; }
+      net.api.adjustPlayer(id, { hpDelta: how === "dmg" ? -n : n }).then(() => toast(`${how === "dmg" ? `${n} damage` : `Healed ${n}`} sent to ${p.name || "them"}`)).catch(() => toast("Couldn't send that. The database rules need the update for DM adjustments"));
+      const hp = how === "dmg" ? Math.max(0, toInt(dr.hp) - n) : Math.min(Math.max(p.hpMax | 0, toInt(dr.hp)), toInt(dr.hp) + n);
+      dr.hp = dr.orig.hp = String(hp);
+      render();
+    },
+    "p-adj-save": id => {
+      const dr = ui.pDraft, p = (net.players || {})[id];
+      if (!isDM() || !dr || !p) return;
+      const set = {}, o = dr.orig, bad = [];
+      const whole = (k, label) => { const v = String(dr[k]).trim(); if (v === o[k]) return undefined; if (!/^-?\d+$/.test(v)) { bad.push(`${label} should be a whole number`); return undefined; } return parseInt(v, 10); };
+      const initV = String(dr.init).trim();
+      if (initV !== o.init) { if (initV === "") set.init = null; else if (/^-?\d+$/.test(initV)) set.init = parseInt(initV, 10); else bad.push("Initiative should be a whole number"); }
+      for (const [k, label] of [["hp", "HP"], ["pp", "Prayer"], ["spec", "Special"], ["exh", "Exhaustion"]]) { const v = whole(k, label); if (v !== undefined) set[k] = v; }
+      if (String(dr.ds).trim() !== o.ds || String(dr.df).trim() !== o.df) set.death = { s: toInt(dr.ds), f: toInt(dr.df) };
+      if (bad.length) { toast(bad[0]); return; }
+      if (!Object.keys(set).length) { toast("Nothing changed"); ui.pAdj = null; ui.pDraft = null; render(); return; }
+      net.api.adjustPlayer(id, set).then(() => toast(`Sent to ${p.name || "them"}`)).catch(() => toast("Couldn't send that. The database rules need the update for DM adjustments"));
+      ui.pAdj = null; ui.pDraft = null;
+      render();
+    },
+    "init-set": () => {
+      const v = String(ui.initIn || "").trim();
+      if (!/^-?\d+$/.test(v)) { toast("Type the number you rolled, with your bonus added"); return; }
+      const n = clamp(parseInt(v, 10), -20, 99);
+      mutate(() => { state.init = n; state.lastRoll = { label: "Initiative", detail: "rolled at the table =", total: n }; return `Initiative ${n} (rolled at the table)`; });
+      ui.initIn = "";
+      toast(`Initiative: ${n}`);
     },
     "ord-del": arg => {
       if (!isDM()) return;
@@ -3593,15 +3724,18 @@ mark { background: color-mix(in srgb, var(--spec) 35%, transparent); color: inhe
   document.addEventListener("change", e => {
     const el = e.target;
     if (el.dataset && el.dataset.field && el.dataset.field !== "notes") onField(el.dataset.field, el.value);
+    if (el.dataset && el.dataset.oinit) setOrderInit(el.dataset.oinit, el.value);
   });
 
   const TEXT_UI = new Set(["newItem", "newSkill", "newName", "wearPick", "effStat", "caName", "ammo", "allyPick", "allyWho", "joinCode", "target", "allyTo", "enName",
-    "bestQ", "bestText", "bName", "bAtk", "bDmg", "bNotes", "bAc", "enAc", "bInit", "bATT", "bSTR", "bRNG", "bMGC", "bPRA", "bAGI"]);
+    "bestQ", "bestText", "bName", "bAtk", "bDmg", "bNotes", "bAc", "enAc", "initIn", "bInit", "bATT", "bSTR", "bRNG", "bMGC", "bPRA", "bAGI"]);
   let textT = null;
   document.addEventListener("input", e => {
     const el = e.target;
     if (el.dataset && el.dataset.pref) { writePref(el.dataset.pref, el.value === "class" || el.value === "auto" ? "" : el.value); setTimeout(render, 0); return; }
     if (el.dataset && el.dataset.enspell) { ui.enSpell[el.dataset.enspell] = el.value; return; }
+    if (el.dataset && el.dataset.padj && ui.pDraft) { ui.pDraft[el.dataset.padj] = el.value; return; }
+    if (el.dataset && el.dataset.oinit) return;
     if (el.dataset && el.dataset.edraft && ui.enDraft) {
       const key = el.dataset.edraft;
       if (!key.includes(":")) { ui.enDraft[key] = el.value; return; }
