@@ -1342,6 +1342,31 @@ mark { background: color-mix(in srgb, var(--spec) 35%, transparent); color: inhe
       net.api.adjustPlayer(id, { init: n }).then(() => toast(`Initiative ${n === null ? "cleared" : n} sent to ${p.name || "them"}`)).catch(() => toast("Couldn't send that. The database rules need the update for DM adjustments"));
     }
   }
+  // DM ends an enemy's turn: its prayers drain like a player's, and they drop when it can't pay
+  function enemyEndTurn(id) {
+    const en = enemyPub(id), pv = ((net.dm && net.dm.enemies) || {})[id];
+    if (!en || !pv || en.down) return;
+    const drain = monsterDrain(pv), priv = {}, notes = [];
+    if (drain) {
+      const pp = monsterPp(pv);
+      if (pp >= drain) { priv.pp = pp - drain; notes.push(`−${drain} prayer (${pp - drain} left)`); }
+      else { priv.pp = 0; priv.prayers = null; pushShared(`${en.name} is out of prayer, prayers off`, true); }
+    }
+    let pub = null;
+    if (activePrayers(pv).includes("Rapid Regeneration") && (pv.hp | 0) < (pv.hpMax | 0)) {
+      priv.hp = clamp((pv.hp | 0) + 5, 0, pv.hpMax | 0);
+      pub = { bloodied: priv.hp <= (pv.hpMax | 0) / 2 };
+      notes.push(`+5 HP regen (${priv.hp}/${pv.hpMax})`);
+    }
+    if (!Object.keys(priv).length) return;
+    net.api.patchEnemy(id, pub, priv);
+    if (notes.length) pushShared(`${en.name} end of turn: ${notes.join(", ")}`, true);
+  }
+  function setEnemyPp(id, raw) {
+    const pv = ((net.dm && net.dm.enemies) || {})[id], v = parseInt(raw, 10);
+    if (!isDM() || !pv || !Number.isFinite(v)) { render(); return; }
+    net.api.patchEnemy(id, null, { pp: clamp(v, 0, 999) });
+  }
   function hurtEnemy(id, delta) {
     const en = enemyPub(id), pv = ((net.dm && net.dm.enemies) || {})[id];
     if (!isDM() || !en || !pv) return;
@@ -1472,6 +1497,13 @@ mark { background: color-mix(in srgb, var(--spec) 35%, transparent); color: inhe
     return { name: p.name || "", hpMax: p.hp || "", ac: acCsv(p.ac === undefined ? "" : p.ac), init: fmt(p.init | 0).replace("−", "-"), ...Object.fromEntries(STAT_KEYS.map(([k]) => [k, p.stats && p.stats[k] !== undefined ? String(p.stats[k]) : k === "mgc" && p.magic ? String(p.magic) : ""])), multi: p.multi || "", actions };
   }
   const monsterSpells = magic => ((magic | 0) > 1 ? SPELLS.filter(s => s.l <= (magic | 0)) : []);
+  // Monsters pray like players: any prayer up to their PRA level, paid for each turn from prayer points equal to that level
+  const praOf = p => ((p && p.stats && p.stats.pra) | 0);
+  const monsterPrayers = p => PRAYERS.filter(x => x.l <= praOf(p));
+  const monsterPp = pv => (pv.pp === undefined || pv.pp === null ? praOf(pv) : clamp(pv.pp | 0, 0, 999));
+  const monsterDrain = pv => activePrayers(pv).reduce((a, n) => a + PRAYER_BY[n].pp, 0);
+  const activePrayers = pv => Object.values((pv && pv.prayers) || {}).filter(n => PRAYER_BY[n]);
+  const monsterFx = p => p.fx.replace(/^Enemy has/, "Attackers have");
   function statBlockBits(name, source) {
     const c = cardFor(name);
     return (c ? btn("statblock", c, "Stat block", "tiny") : "")
@@ -1485,6 +1517,7 @@ mark { background: color-mix(in srgb, var(--spec) 35%, transparent); color: inhe
     (p.actions || []).forEach(a => items.push(`<li><b>${esc(a.n)}:</b> ${esc(actionText(a))}</li>`));
     if (p.traits) items.push(`<li><b>Traits:</b> ${esc(p.traits)}</li>`);
     if (monsterSpells(p.magic).length) items.push(`<li><b>Spells:</b> Magic ${p.magic | 0}, so it can cast any spell up to level ${p.magic | 0} with ${fmt(Math.floor((p.magic | 0) / 10))} to hit and damage: ${esc(monsterSpells(p.magic).map(s => s.n).join(", "))}</li>`);
+    if (monsterPrayers(p).length) items.push(`<li><b>Prayers:</b> Prayer ${p.stats.pra | 0}, so it has ${p.stats.pra | 0} prayer points and can use any prayer up to level ${p.stats.pra | 0}: ${esc(monsterPrayers(p).map(x => x.n).join(", "))}</li>`);
     return items.length ? `<details class="en-more"><summary>Actions and traits</summary><ul>${items.join("")}</ul></details>` : "";
   }
 
@@ -1617,7 +1650,7 @@ mark { background: color-mix(in srgb, var(--spec) 35%, transparent); color: inhe
     adv: false, bloodied: false, far: false, beast: false, ammo: "", allyPick: "", allyWho: "",
     dc: 10, saveAdv: false, saveDis: false,
     joinCode: "", sessOpen: false, target: "", allyTo: "",
-    enSpell: {}, eAmt: 5, enName: "", enHp: 10, enAc: "12", enInit: 0, enCount: 1, dmN: 1, dmMod: 0, dmSecret: false, dmLast: null,
+    enSpell: {}, enPray: {}, eAmt: 5, enName: "", enHp: 10, enAc: "12", enInit: 0, enCount: 1, dmN: 1, dmMod: 0, dmSecret: false, dmLast: null,
     bestQ: "", bQty: 1, bestTool: "", bestText: "", importMsg: null, bestClearArm: false,
     bName: "", bHp: 10, bAc: "12", bInit: "", bAtk: "", bDmg: "", bNotes: ""
   };
@@ -2586,7 +2619,7 @@ mark { background: color-mix(in srgb, var(--spec) 35%, transparent); color: inhe
     return `<div class="en-editor">
       <div class="act-row">${top("name", "Name", "11em", "Name")}${top("hpMax", "20", "3.5em", "Max HP")}${top("ac", "12 or 12/12/9", "8em", "AC")}${top("init", "+2", "3.5em", "Init")}</div>
       <div class="act-row">${STAT_KEYS.map(([k, U]) => top(k, "", "3.2em", U)).join("")}</div>
-      <p class="small muted" style="margin:0">AC is one number, or melee/ranged/magic like <code>12/12/9</code>, with <code>immune</code> for any it can't be hurt by. MGC above 1 lets it cast any spell up to that level. Leave Init blank to work it out from AGI.</p>
+      <p class="small muted" style="margin:0">AC is one number, or melee/ranged/magic like <code>12/12/9</code>, with <code>immune</code> for any it can't be hurt by. MGC above 1 lets it cast any spell up to that level, and PRA gives it that many prayer points and any prayer up to that level. Leave Init blank to work it out from AGI.</p>
       <label class="small" for="ed-multi">Multiattack</label>
       <input type="text" id="ed-multi" data-edraft="multi" value="${esc(dr.multi || "")}" placeholder="e.g. Two Claw attacks (leave blank for none)">
       ${rows || `<p class="empty">No actions. Add one below.</p>`}
@@ -2611,7 +2644,15 @@ mark { background: color-mix(in srgb, var(--spec) 35%, transparent); color: inhe
           const list = monsterSpells(pv.magic), pick = ui.enSpell[id] || (list.filter(s => s.d).pop() || list[list.length - 1]).n, m = Math.floor((pv.magic | 0) / 10);
           return `<div class="act-row"><select id="u-enSpell-${esc(id)}" data-enspell="${esc(id)}" aria-label="Spell for ${esc(en.name)}">${list.map(s => `<option value="${esc(s.n)}"${s.n === pick ? " selected" : ""}>${esc(s.n)} (${s.l})${s.d ? ` ${s.d}${fmt(m)}` : ""}</option>`).join("")}</select>${btn("en-cast", id, "Cast", "tiny primary")}</div>`;
         })() : ""}
-        ${pv.actions || pv.traits || pv.magic > 1 ? actionDetails(pv, pv.from || en.name) : ""}`}
+        ${(() => {
+          const on = activePrayers(pv), list = en.down ? [] : monsterPrayers(pv).filter(p => !on.includes(p.n));
+          const pick = list.some(p => p.n === ui.enPray[id]) ? ui.enPray[id] : list.length ? list[list.length - 1].n : "";
+          const drain = monsterDrain(pv);
+          return (monsterPrayers(pv).length ? `${mbar("Prayer", monsterPp(pv), praOf(pv), "pray")}<div class="act-row small"><label for="u-enPp-${esc(id)}">Prayer points</label><input class="num" id="u-enPp-${esc(id)}" type="number" min="0" data-enpp="${esc(id)}" value="${monsterPp(pv)}" style="width:4.5em">${drain ? `<span>Draining <span class="drain">${drain}</span> per turn</span>` : `<span class="muted">No prayers active</span>`}</div>` : "")
+            + (list.length ? `<div class="act-row"><select id="u-enPray-${esc(id)}" data-enpray="${esc(id)}" aria-label="Prayer for ${esc(en.name)}" style="max-width:100%">${list.map(p => `<option value="${esc(p.n)}"${p.n === pick ? " selected" : ""}>${esc(p.n)} (${p.l}) ${p.pp} pp · ${esc(monsterFx(p))}</option>`).join("")}</select>${btn("en-pray", id, "Pray", "tiny primary", monsterPp(pv) <= 0)}</div>` : "")
+            + (on.length ? `<div class="ally-list">${on.map(n => `<div class="effect"><b>${esc(n)}</b><span>${esc(monsterFx(PRAYER_BY[n]))}</span><span class="turns">${PRAYER_BY[n].pp} pp/turn ${btn("en-pray-off", id + "~" + PRAYERS.indexOf(PRAYER_BY[n]), "Turn off", "tiny")}</span></div>`).join("")}</div>` : "");
+        })()}
+        ${pv.actions || pv.traits || pv.magic > 1 || monsterPrayers(pv).length ? actionDetails(pv, pv.from || en.name) : ""}`}
         <div class="actions">${pv.atk !== null && pv.atk !== undefined && !en.down && ui.enEdit !== id ? btn("en-atk", id, `Attack ${fmt(pv.atk)}${pv.dmg ? " · " + esc(pv.dmg) : ""}`, "tiny primary") : ""}${ui.enEdit === id ? "" : btn("en-edit", id, "Edit", "tiny")}${btn("en-dmg", id, "Damage", "tiny")}${btn("en-heal", id, "Heal", "tiny")}${btn("en-bloody", id, en.bloodied ? "Not bloodied" : "Mark bloodied", "tiny")}${btn("en-init", id, "Roll initiative", "tiny")}${inO.has(id) ? "" : btn("ord-add", "e:" + id, "Add to turn order", "tiny")}${btn("en-del", id, "Remove", "tiny danger")}</div>
       </div>`;
     }).join("");
@@ -2650,6 +2691,7 @@ mark { background: color-mix(in srgb, var(--spec) 35%, transparent); color: inhe
         ${statsLine(p) ? `<div class="small muted en-stats">${esc(statsLine(p))}</div>` : ""}
         ${p.actions && p.actions.length ? `<div class="small">${p.actions.filter(a => a.k === "attack").map(a => `${esc(a.n)} <span class="num">${fmt(a.hit)}</span> ${esc(dmgLabel(a))}`).join(" · ") || "No attacks"}${p.multi ? ` <span class="muted">(${esc(p.multi.replace(/\.$/, ""))})</span>` : ""}</div>` : ""}
         ${monsterSpells(p.magic).length ? `<div class="small">Casts spells up to level <span class="num">${p.magic | 0}</span></div>` : ""}
+        ${monsterPrayers(p).length ? `<div class="small">Uses prayers up to level <span class="num">${p.stats.pra | 0}</span></div>` : ""}
         ${p.actions || p.traits ? actionDetails(p, p.name) : ""}
         <div class="actions">${btn("best-spawn", i, n > 1 ? `Add ${n} to fight` : "Add to fight", "tiny primary")}${btn("best-edit", i, "Edit", "tiny")}${btn("best-del", i, "Delete", "tiny danger")}</div>
       </div>`).join("");
@@ -2659,7 +2701,7 @@ mark { background: color-mix(in srgb, var(--spec) 35%, transparent); color: inhe
       tool = `<div class="rest-opt">
         <b>Import a list</b>
         <p>One enemy per line: <b>name, HP, AC</b>, then optionally initiative bonus, attack bonus, damage and notes. For example: <code>Goblin, 8, 11, +1, +3, 1d6, weak to air</code>. You can paste rows from a spreadsheet, or load a .csv, .txt or .json file. An enemy with the same name as one you have replaces it.</p>
-        <p class="small" style="margin:0">To add Grei's stats, start with a header row naming the columns, like <code>name, hp, ac, att, str, rng, mgc, pra, agi</code> (Download template has one). You can also paste lines straight from Grei's monster pages, like <code>GOBLIN MINION: HP: 10, ATT: 10, STR: 10, RNG: 1, MGC: 1, PRA: 30, AGI: 20</code> together with its <code>MELEE AC 12, RANGED AC 12, MAGIC AC 9</code> line. Initiative and spells work themselves out from AGI and MGC.</p>
+        <p class="small" style="margin:0">To add Grei's stats, start with a header row naming the columns, like <code>name, hp, ac, att, str, rng, mgc, pra, agi</code> (Download template has one). You can also paste lines straight from Grei's monster pages, like <code>GOBLIN MINION: HP: 10, ATT: 10, STR: 10, RNG: 1, MGC: 1, PRA: 30, AGI: 20</code> together with its <code>MELEE AC 12, RANGED AC 12, MAGIC AC 9</code> line. Initiative, spells and prayers work themselves out from AGI, MGC and PRA.</p>
         <p class="small muted" style="margin:0">A CSV line holds one attack. For more attacks, saves and multiattacks, click Edit on the enemy after importing, or load a file made with Download everything.</p>
         <p>For separate melee, ranged and magic AC, write all three in that order with slashes, and <code>immune</code> for any it can't be hurt by:</p>
         <ul class="small" style="margin:0;padding-left:1.2em">
@@ -2755,7 +2797,7 @@ mark { background: color-mix(in srgb, var(--spec) 35%, transparent); color: inhe
     const logScroll = logEl ? logEl.scrollTop : 0;
     const keepScroll = ["best-list", "dm-spells", "dm-prayers"].map(id => [id, (document.getElementById(id) || {}).scrollTop || 0]);
     // Keep a half-typed value in a sheet field when a live update redraws the page
-    const keepVal = a && a.id && a.dataset && (a.dataset.field || a.dataset.oinit || a.dataset.padj) && (a.tagName === "INPUT" || a.tagName === "TEXTAREA") ? a.value : null;
+    const keepVal = a && a.id && a.dataset && (a.dataset.field || a.dataset.oinit || a.dataset.padj || a.dataset.enpp) && (a.tagName === "INPUT" || a.tagName === "TEXTAREA") ? a.value : null;
 
     if (isDM()) {
       document.getElementById("app").innerHTML = renderDM();
@@ -2916,7 +2958,12 @@ mark { background: color-mix(in srgb, var(--spec) 35%, transparent); color: inhe
       try { navigator.clipboard.writeText(link).then(() => toast("Invite link copied"), () => toast(link)); }
       catch (e) { toast(link); }
     },
-    "dm-next": () => { if (isDM()) advanceTurn(); },
+    "dm-next": () => {
+      if (!isDM()) return;
+      const c = currentEntry();
+      if (c && c.k === "e") enemyEndTurn(c.id);
+      advanceTurn();
+    },
     "dm-prev": () => {
       const o = turnOrder();
       if (!isDM() || !o.length || !net.meta) return;
@@ -3188,6 +3235,29 @@ mark { background: color-mix(in srgb, var(--spec) 35%, transparent); color: inhe
       if (sp.fx && sp.fx !== "Damage only") parts.push(sp.fx);
       ui.dmLast = { label: `${en.name}: ${sp.n}`, detail, total };
       pushShared(`${en.name} casts ${sp.n}${parts.length ? ": " + parts.join(" · ") : ""}`, ui.dmSecret);
+      render();
+    },
+    "en-pray": id => {
+      const en = enemyPub(id), pv = ((net.dm && net.dm.enemies) || {})[id] || {};
+      const on = activePrayers(pv), list = monsterPrayers(pv).filter(p => !on.includes(p.n));
+      if (!isDM() || !en || !list.length) return;
+      const p = list.find(x => x.n === ui.enPray[id]) || list[list.length - 1];
+      if (monsterPp(pv) <= 0) { toast(`${en.name} has no prayer points left`); return; }
+      const priv = { prayers: on.concat(p.n) };
+      if (p.n === "Redemption") priv.pp = 0;
+      net.api.patchEnemy(id, null, priv);
+      delete ui.enPray[id];
+      pushShared(`${en.name} activates ${p.n}`, ui.dmSecret);   // players see the name only; what it does stays on the DM's card
+      render();
+    },
+    "en-pray-off": arg => {
+      const [id, ix] = String(arg).split("~");
+      const en = enemyPub(id), pv = ((net.dm && net.dm.enemies) || {})[id] || {};
+      const p = PRAYERS[toInt(ix)], on = activePrayers(pv);
+      if (!isDM() || !en || !p || !on.includes(p.n)) return;
+      const left = on.filter(n => n !== p.n);
+      net.api.patchEnemy(id, null, { prayers: left.length ? left : null });
+      pushShared(`${en.name} stops praying ${p.n}`, ui.dmSecret);
       render();
     },
     "en-act": arg => {
@@ -3725,6 +3795,7 @@ mark { background: color-mix(in srgb, var(--spec) 35%, transparent); color: inhe
     const el = e.target;
     if (el.dataset && el.dataset.field && el.dataset.field !== "notes") onField(el.dataset.field, el.value);
     if (el.dataset && el.dataset.oinit) setOrderInit(el.dataset.oinit, el.value);
+    if (el.dataset && el.dataset.enpp) setEnemyPp(el.dataset.enpp, el.value);
   });
 
   const TEXT_UI = new Set(["newItem", "newSkill", "newName", "wearPick", "effStat", "caName", "ammo", "allyPick", "allyWho", "joinCode", "target", "allyTo", "enName",
@@ -3734,8 +3805,9 @@ mark { background: color-mix(in srgb, var(--spec) 35%, transparent); color: inhe
     const el = e.target;
     if (el.dataset && el.dataset.pref) { writePref(el.dataset.pref, el.value === "class" || el.value === "auto" ? "" : el.value); setTimeout(render, 0); return; }
     if (el.dataset && el.dataset.enspell) { ui.enSpell[el.dataset.enspell] = el.value; return; }
+    if (el.dataset && el.dataset.enpray) { ui.enPray[el.dataset.enpray] = el.value; return; }
     if (el.dataset && el.dataset.padj && ui.pDraft) { ui.pDraft[el.dataset.padj] = el.value; return; }
-    if (el.dataset && el.dataset.oinit) return;
+    if (el.dataset && (el.dataset.oinit || el.dataset.enpp)) return;
     if (el.dataset && el.dataset.edraft && ui.enDraft) {
       const key = el.dataset.edraft;
       if (!key.includes(":")) { ui.enDraft[key] = el.value; return; }
