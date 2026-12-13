@@ -2390,14 +2390,14 @@ mark { background: color-mix(in srgb, var(--spec) 35%, transparent); color: inhe
         <input id="f-kn-${i}" type="text" data-field="skill-name:${i}" value="${esc(s.name)}" aria-label="Skill name">
         <div class="item-ctrl">
           <span class="triple" title="Check and save bonus">${fmt(Math.floor((s.pts | 0) / 10))}</span>
-          <input id="f-kp-${i}" type="number" min="0" max="30" data-field="skill-pts:${i}" value="${s.pts}" aria-label="${esc(s.name)} points">
+          <input id="f-kp-${i}" type="number" min="0" max="99" data-field="skill-pts:${i}" value="${s.pts}" aria-label="${esc(s.name)} points">
           ${btn("skill-remove", i, "×", "icon tiny danger", false, ` aria-label="Remove ${esc(s.name)}"`)}
         </div>
         ${dsc ? `<div class="item-sub">${esc(dsc)}</div>` : ""}
       </div>`;
     }).join("");
     return `<section class="panel" aria-labelledby="h-skills">
-      <div class="panel-head"><h2 id="h-skills">Life skills</h2><span class="sub"><span class="num" style="color:${left < 0 ? "var(--bad)" : "var(--ink)"}">${left}</span> of 80 points left · max 30 each · +1 per 10 points</span></div>
+      <div class="panel-head"><h2 id="h-skills">Life skills</h2><span class="sub">${left >= 0 ? `<span class="num" style="color:var(--ink)">${left}</span> of 80 starting points left` : `<span class="num" style="color:var(--ink)">${used}</span> points, ${-left} past the starting 80`} · you start with max 30 each, levels from the DM can go higher · +1 per 10 points</span></div>
       <div class="items">${rows || `<p class="empty">No skills listed.</p>`}</div>
       <div class="add-row">
         <input id="u-newSkill" type="text" data-ui="newSkill" value="${esc(ui.newSkill)}" placeholder="Another skill" aria-label="New skill name">
@@ -3774,7 +3774,7 @@ mark { background: color-mix(in srgb, var(--spec) 35%, transparent); color: inhe
       case "item-qty": if (state.items[+arg]) state.items[+arg].qty = Math.max(0, n); break;
       case "item-heal": if (state.items[+arg]) state.items[+arg].heal = String(raw).trim() === "" ? "" : Math.max(0, n); break;
       case "skill-name": if (state.skills[+arg]) state.skills[+arg].name = String(raw).slice(0, 40); break;
-      case "skill-pts": if (state.skills[+arg]) state.skills[+arg].pts = clamp(n, 0, 30); break;
+      case "skill-pts": if (state.skills[+arg]) state.skills[+arg].pts = clamp(n, 0, 99); break;   // 80 points and 30 per skill only limit the start; the DM hands out levels past both
       case "notes": state.notes = String(raw); break;
       default: history.pop(); return;
     }
@@ -3865,6 +3865,7 @@ mark { background: color-mix(in srgb, var(--spec) 35%, transparent); color: inhe
     ["Does a prayer potion round up?", "Yes. 25% of 15 prayer points restores 4."],
     ["How does the holy symbol work with several prayers?", "Each active prayer costs 1 less per turn, so two prayers save 2 points a turn."],
     ["How do the priest's discounts add up?", "Prayers on yourself cost 50%, and prayers on allies cost 75%. They don't stack into a bigger discount. The sheet rounds halves up, which Grei hasn't confirmed yet."],
+    ["Can life skills go above 30, or past 80 points in total?", "Yes. The 80 points and the cap of 30 per skill are only for building your character. When the DM gives you levels, type the new number in; the sheet takes up to 99."],
     ["Who can put prayers on other players?", "Only priests, and they can put any prayer they know on an ally."],
     ["What do battlestaffs do?", "A battlestaff's +4 is added to spells of its element, and it gives unlimited runes of that element like a basic staff. The dust battlestaff counts as both air and earth."],
     ["What does Warcry double?", "Your Strength level, for 2 turns."],
