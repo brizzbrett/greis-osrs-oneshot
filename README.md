@@ -82,3 +82,5 @@ There's no build step: GitHub Pages serves the files as they are. The page uses 
 | `js/theme.js`, `js/rulebook.js`, `js/ui.js`, `js/util.js` | Theme picker, rulebook drawer, small UI and general helpers |
 
 Every button has `data-act="<name>"`; `js/events.js` looks the name up in `js/actions/` and runs it. Actions change the sheet through `mutate()` (in `js/state.js`), which saves an undo step, logs what happened, saves and redraws.
+
+**Testing:** `tests/smoke.mjs` plays through every class (on a wide and a phone-sized screen) and a DM and player session in Chromium, and fails on any page error or broken step. Sessions run against `tests/fake-net.js`, a stand-in for Firebase, so it needs no database. Run it from `tests/` with `npm install`, `npx playwright install chromium`, then `npm test`.

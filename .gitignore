@@ -17,3 +17,6 @@ desktop.ini
 # Grei's monster stats are for the DM only, so they stay off the public site.
 # The DM loads them with "Load Grei's monsters" and picks this file.
 monsters.json
+
+# Test dependencies
+tests/node_modules/
