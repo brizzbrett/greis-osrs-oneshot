@@ -407,6 +407,39 @@ h2 { font-size: 1.3rem; }
 .status[data-s="saving"]::before { background: var(--spec); }
 .status[data-s="error"]::before { background: var(--bad); }
 
+/* Player bar: one slim row (two on phones) with only what you need during play */
+.bar-inner.play { position: relative; gap: 8px 14px; }
+.bar-inner.play .who input { font-size: 1.3rem; width: 12em; max-width: 34vw; }
+.bar-inner.play .status:not([data-s="error"]) { font-size: 0; gap: 0; padding: 4px; }
+.turn-who { max-width: 12em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.more-menu {
+  position: absolute; right: 0; top: calc(100% + 4px); z-index: 7; width: min(340px, 100%);
+  display: flex; flex-direction: column; gap: 10px;
+  border: 1px solid var(--line); background: var(--panel); border-radius: 12px; padding: 12px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.18);
+}
+.more-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.more-theme { display: flex; flex-wrap: wrap; gap: 6px; }
+.more-theme select { flex: 1 1 auto; }
+.more-status { margin: 0; }
+@media (max-width: 600px) {
+  .bar-inner.play .who { flex: 1 1 0; min-width: 0; }
+  .bar-inner.play .who input { width: 100%; font-size: 1.15rem; }
+  .bar-inner.play .tag { display: none; }
+  .bar-inner.play .turn .label { display: none; }
+  .bar-inner.play .turn-count { min-width: 0; }
+  .bar-inner.play .turn-count::before { content: "T"; font-size: 0.75em; color: var(--muted); margin-right: 1px; }
+  .bar-inner.play .actions { flex-basis: 100%; }
+  .bar-inner.play .actions .btn { flex: 1 1 auto; }
+  .turn-who { max-width: 6.5em; }
+  .bar-inner.play .who input { max-width: none; }
+}
+@media (max-width: 360px) {
+  .room-word { display: none; }
+  .bar-inner.play .actions { flex-wrap: nowrap; gap: 5px; }
+  .bar-inner.play .actions .btn { padding-inline: 7px; }
+}
+
 .btn {
   border: 1px solid var(--line); background: var(--panel); border-radius: 7px;
   padding: 6px 11px; font-size: 0.88rem; line-height: 1.2; white-space: nowrap;
@@ -488,6 +521,8 @@ input[type="number"] { width: 4.2em; font-variant-numeric: tabular-nums; }
   flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 10px; align-items: stretch;
   border: 1px solid var(--line); background: var(--panel); border-radius: 12px; padding: 12px;
 }
+.rest-head { flex-basis: 100%; display: flex; justify-content: space-between; align-items: center; }
+.rest-head b { font-family: var(--f-display); font-size: 1.1rem; }
 .rest-opt { flex: 1 1 220px; display: flex; flex-direction: column; gap: 6px; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: var(--paper); }
 .rest-opt b { font-family: var(--f-display); font-size: 1.05rem; }
 .rest-opt p { margin: 0; font-size: 0.82rem; color: var(--muted); }
@@ -1667,7 +1702,7 @@ mark { background: color-mix(in srgb, var(--spec) 35%, transparent); color: inhe
 
   const ui = {
     hpAmt: 1, ppAmt: 1, filter: "all", diceN: 1, diceMod: 0, newItem: "", newSkill: "", newName: "",
-    resetArm: false, restOpen: false, diceOpen: readPref("greis-dice-open") === "1",
+    resetArm: false, restOpen: false, menuOpen: false, diceOpen: readPref("greis-dice-open") === "1",
     wearPick: "", effStat: "magic", effAmt: 5, effTurns: 2, shop: 0, buyQty: 1, caName: "", caM: 0, caR: 0, caG: 0,
     adv: false, bloodied: false, far: false, beast: false, ammo: "", allyPick: "", allyWho: "",
     dc: 10, saveAdv: false, saveDis: false,
@@ -1688,7 +1723,7 @@ mark { background: color-mix(in srgb, var(--spec) 35%, transparent); color: inhe
   function setStatus(s, text) {
     status = { s, text };
     const el = document.getElementById("status");
-    if (el) { el.dataset.s = s; el.textContent = text; }
+    if (el) { el.dataset.s = s; el.textContent = text; el.title = text; }
   }
 
   function persist() {
@@ -1976,6 +2011,7 @@ mark { background: color-mix(in srgb, var(--spec) 35%, transparent); color: inhe
   function renderRest() {
     const bed = hasBedroll();
     return `<div class="rest-panel" role="group" aria-label="Long rest options">
+      <div class="rest-head"><b>Long rest</b>${btn("rest-menu", null, "Close", "tiny")}</div>
       <div class="rest-opt">
         <b>Bedroll</b>
         <p>Fully restores everything: HP, prayer, special, exhaustion.</p>
@@ -1996,7 +2032,7 @@ mark { background: color-mix(in srgb, var(--spec) 35%, transparent); color: inhe
 
   function renderBar() {
     return `
-    <header class="bar"><div class="bar-inner">
+    <header class="bar"><div class="bar-inner play">
       <div class="who">
         <input id="f-name" type="text" data-field="name" value="${esc(state.name)}" placeholder="Your name" aria-label="Character name">
         <span class="tag">Human ${cdef().name} · <span class="num" title="${speedWhy()}">${speed()}</span> ft speed${speed() < 30 ? ` <span class="small">(${speedWhy()})</span>` : ""}</span>
@@ -2005,23 +2041,35 @@ mark { background: color-mix(in srgb, var(--spec) 35%, transparent); color: inhe
         <span class="label">Turn</span><span class="turn-count">${state.turn}</span>
         ${btn("end-turn", null, "End turn", "primary", inRoom() && !myTurn())}
         ${!inRoom() ? "" : myTurn() ? `<span class="otag you">Your turn</span>`
-          : `<span class="small muted">${turnOrder().length ? `${esc(entryName(currentEntry()))}'s turn` : "No turn order yet"}</span>`}
+          : `<span class="small muted turn-who">${turnOrder().length ? `${esc(entryName(currentEntry()))}'s turn` : "No turn order yet"}</span>`}
       </div>
       <div class="actions">
         ${btn("undo", null, "Undo", "", history.length === 0)}
-        ${btn("short-rest", null, "Short rest")}
-        ${btn("rest-menu", null, ui.restOpen ? "Close rest" : "Long rest", ui.restOpen ? "primary" : "", false, ` aria-expanded="${ui.restOpen}"`)}
-        ${btn("refill-pp", null, "Pray at altar")}
-        ${btn("rules", null, "Rulebook")}
-        ${themePicker()}
-        ${net.api ? btn("session", null, inRoom() ? `Room ${esc(net.code)}` : "Play together", inRoom() ? "primary" : "", false, ` aria-expanded="${ui.sessOpen}"`) : ""}
         ${btn("dice-tray", null, "Dice", ui.diceOpen ? "primary" : "", false, ` aria-expanded="${ui.diceOpen}" aria-controls="dice-tray"`)}
+        ${net.api && inRoom() ? btn("session", null, `<span class="room-word">Room </span>${esc(net.code)}`, "primary", false, ` aria-expanded="${ui.sessOpen}"`) : ""}
+        ${btn("more", null, "More", ui.menuOpen ? "primary" : "", false, ` aria-expanded="${ui.menuOpen}" aria-controls="more-menu" aria-haspopup="true"`)}
+        <span class="status" id="status" data-s="${status.s}" title="${esc(status.text)}">${esc(status.text)}</span>
       </div>
-      <span class="status" id="status" data-s="${status.s}">${esc(status.text)}</span>
+      ${ui.menuOpen ? renderMoreMenu() : ""}
       ${ui.diceOpen ? renderDice() : ""}
       ${ui.restOpen ? renderRest() : ""}
       ${ui.sessOpen ? renderSessionPanel() : ""}
     </div></header>`;
+  }
+
+  // Things you need now and then, kept out of the top bar so it stays slim
+  function renderMoreMenu() {
+    return `<div class="more-menu" id="more-menu" role="group" aria-label="More actions">
+      <div class="more-btns">
+        ${btn("short-rest", null, "Short rest")}
+        ${btn("rest-menu", null, "Long rest…")}
+        ${btn("refill-pp", null, "Pray at altar")}
+        ${btn("rules", null, "Rulebook")}
+        ${net.api && !inRoom() ? btn("session", null, "Play together") : ""}
+      </div>
+      <div class="more-theme">${themePicker()}</div>
+      <p class="small muted more-status">${esc(status.text)}</p>
+    </div>`;
   }
 
   function orb(key, title, color, cur, max, ctrlHtml, note) {
@@ -3427,6 +3475,7 @@ mark { background: color-mix(in srgb, var(--spec) 35%, transparent); color: inhe
     "short-rest": () => { mutate(() => { state.spec = 100; return "Short rest: special energy full"; }); toast("Special energy full"); },
     "refill-pp": () => { mutate(() => { state.pp = ppMax(); return `Prayed at altar: prayer ${state.pp}`; }); toast("Prayer points full"); },
     "rest-menu": () => { ui.restOpen = !ui.restOpen; render(); },
+    "more": () => { ui.menuOpen = !ui.menuOpen; render(); },
     "dice-tray": () => { ui.diceOpen = !ui.diceOpen; writePref("greis-dice-open", ui.diceOpen ? "1" : ""); render(); },
     "rest-bedroll": () => { if (!hasBedroll()) return; longRest("bedroll", 0); toast("Rested: full HP, prayer and special, exhaustion cleared"); },
     "rest-inn": () => { longRest("inn", 10); toast(`Rested at the inn: HP ${state.hp} (10 temporary), advantage on hits for the first round`); },
@@ -3810,6 +3859,11 @@ mark { background: color-mix(in srgb, var(--spec) 35%, transparent); color: inhe
   /* ================= Events ================= */
   document.addEventListener("click", e => {
     const b = e.target.closest("[data-act]");
+    // The More menu closes once you pick something in it or click anywhere else
+    if (ui.menuOpen && !e.target.closest("#b-more") && (!e.target.closest("#more-menu") || (b && !b.disabled))) {
+      ui.menuOpen = false;
+      render();   // some actions (like the rulebook) don't redraw the page themselves
+    }
     if (!b || b.disabled) return;
     const fn = handlers[b.dataset.act];
     if (fn) fn(b.dataset.arg);
@@ -4119,7 +4173,11 @@ mark { background: color-mix(in srgb, var(--spec) 35%, transparent); color: inhe
     rulesTab = b.dataset.rtab; rulesQ.value = ""; renderRules(); rulesBody.scrollTop = 0;
   });
   rulesQ.addEventListener("input", renderRules);
-  document.addEventListener("keydown", e => { if (e.key === "Escape" && !rulesEl.hidden) closeRules(); });
+  document.addEventListener("keydown", e => {
+    if (e.key !== "Escape") return;
+    if (!rulesEl.hidden) closeRules();
+    else if (ui.menuOpen) { ui.menuOpen = false; render(); const m = document.getElementById("b-more"); if (m) m.focus(); }
+  });
 
   // net.js calls this once it has signed in to Firebase
   window.GreisApp = {
