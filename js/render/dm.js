@@ -174,14 +174,37 @@ function renderDmPrayers() {
     `);
 }
 
-export function renderDM() {
+// The DM's top bar: the round and turn buttons, the invite link, and a More menu for the rest
+function renderDmBar() {
   const m = net.meta || {};
-  return `<header class="bar"><div class="bar-inner">
-        <div class="who"><h1 style="font-size:1.5rem">DM screen</h1><span class="tag">Room <span class="num">${esc(net.code)}</span></span></div>
+  return `<header class="bar"><div class="bar-inner play dm">
+        <div class="who"><h1>DM screen</h1><span class="tag">Room <span class="num">${esc(net.code)}</span></span></div>
         <div class="turn"><span class="label">Round</span><span class="turn-count">${m.round || 1}</span>${btn("dm-prev", null, "Undo turn", "", !turnOrder().length || ((m.round || 1) <= 1 && !(m.turn | 0)), ` title="Move the turn back one step"`)}${btn("dm-next", null, "Next turn", "primary", !turnOrder().length)}</div>
-        <div class="actions">${btn("copy-link", null, "Copy invite link")}${btn("new-code", null, ui.newCodeArm ? "Click again for a new code" : "New room code", ui.newCodeArm ? "danger" : "", !!ui.moving, ` title="Move everyone still here to a new code and close this one"`)}${btn("rules", null, "Rulebook")}${themePicker()}${btn("leave", null, "Leave session")}</div>
-        <span class="status" id="status" data-s="saved">Players join with ${esc(net.code)}</span>
-      </div></header>
+        <div class="actions">
+          ${btn("copy-link", null, "Invite", "", false, ` title="Copy the invite link for room ${esc(net.code)}"`)}
+          ${btn("more", null, "More", ui.menuOpen ? "primary" : "", false, ` aria-expanded="${ui.menuOpen}" aria-controls="more-menu" aria-haspopup="true"`)}
+          <span class="status" id="status" data-s="saved" title="Players join with ${esc(net.code)}">Players join with ${esc(net.code)}</span>
+        </div>
+        ${ui.menuOpen ? renderDmMenu() : ""}
+      </div></header>`;
+}
+
+function renderDmMenu() {
+  // The first click on New room code only asks for a second, so it keeps the menu open
+  return `<div class="more-menu" id="more-menu" role="group" aria-label="More actions">
+      <div class="more-btns">
+        ${btn("rules", null, "Rulebook")}
+        ${btn("new-code", null, ui.newCodeArm ? "Click again for a new code" : "New room code", ui.newCodeArm ? "danger" : "", !!ui.moving, ` title="Move everyone still here to a new code and close this one"${ui.newCodeArm ? "" : ` data-stay="1"`}`)}
+        ${btn("leave", null, "Leave session")}
+      </div>
+      <div class="more-panels"><span class="small muted">Panels</span>${btn("panels-fold", null, "Fold all", "tiny")}${btn("panels-open", null, "Open all", "tiny")}${btn("panels-reset", null, "Reset", "tiny", false, ` title="Fold and open panels as they start for the DM screen"`)}</div>
+      <div class="more-theme">${themePicker()}</div>
+      <p class="small muted more-status">Players join with <b class="num">${esc(net.code)}</b></p>
+    </div>`;
+}
+
+export function renderDM() {
+  return `${renderDmBar()}
       <main class="wrap">
         <div class="grid">
           <div class="col"><section class="panel">${renderOrderBlock(true)}</section>${renderEnemiesDM()}<section class="panel">${renderPartyBlock()}</section></div>

@@ -128,6 +128,19 @@ for (const [cls, width] of [["warrior", 1280], ["ranger", 1280], ["wizard", 1280
   else { await click(dm, "#b-dm-next"); check(true, "the DM passes the turn"); }
   await click(dm, '[data-act="kick"]'); await click(dm, '[data-act="kick"]'); await dm.waitForTimeout(300);
   check(!!(await dm.$('[data-act="unkick"]')), "the DM removes the player");
+  // DM top bar: one slim row, with the rest in More
+  check((await dm.$eval(".bar", e => e.offsetHeight)) < 80, "the DM bar is one slim row");
+  check(!!(await dm.$("#b-dm-next")) && !!(await dm.$("#b-copy-link")) && !(await dm.$(".bar #b-leave")), "round, Next turn and Invite in the bar; Leave tucked away");
+  await click(dm, "#b-more");
+  check(!!(await dm.$("#more-menu #b-leave")) && !!(await dm.$("#more-menu #u-color")), "the DM's More menu has Leave session and the theme");
+  await click(dm, "#more-menu #b-new-code");
+  check(!!(await dm.$("#more-menu #b-new-code.danger")), "New room code asks for a second click and keeps the menu open");
+  await dm.keyboard.press("Escape"); await dm.waitForTimeout(100);
+  check(!(await dm.$("#more-menu")), "Escape closes the DM's More menu");
+  await click(dm, "#b-more"); await click(dm, "#more-menu #b-panels-fold");
+  check(!(await dm.$("#more-menu")) && (await dm.$$eval(".fold", f => f.every(b => b.getAttribute("aria-expanded") === "false"))), "Fold all folds the DM panels and closes the menu");
+  await dm.setViewportSize({ width: 390, height: 800 }); await dm.waitForTimeout(200);
+  check((await dm.$eval(".bar", e => e.scrollWidth <= e.clientWidth + 1)) && (await dm.isVisible(".bar .tag")), "on a phone the DM bar fits and still shows the room code");
   await ctx.close();
 }
 

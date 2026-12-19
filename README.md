@@ -25,7 +25,7 @@ The sheet covers:
 
 ## Playing together
 
-1. The DM opens the site and clicks **Start a session as DM**. That opens the DM screen with a room code like `GREI-4821`, and **Copy invite link** copies a link that joins straight in.
+1. The DM opens the site and clicks **Start a session as DM**. That opens the DM screen with a room code like `GREI-4821`, and **Invite** copies a link that joins straight in. The DM's top bar keeps the round, **Undo turn**, **Next turn** and **Invite**; the Rulebook, New room code, Leave session, panel folding and themes are under **More**.
 2. Players open the invite link, or click **Play together** and type the code.
 3. Everyone's sheet then syncs live:
    - **Party:** each player's HP, prayer, special energy, AC and status
@@ -36,7 +36,7 @@ The sheet covers:
    - **Priest prayers on allies:** they apply to the ally's own AC and damage.
    - **DM dice:** public or secret rolls.
    - **Removing a player:** the DM clicks **Remove from session** on a player (twice, to confirm). They leave the party and turn order, and the database stops them rejoining, posting or reading the session until the DM clicks **Let back in**. Sign-in is anonymous, so someone who clears their browser data comes back as a new player.
-   - **New room code:** the DM can move the session to a fresh code at any time (two clicks). Turn order, enemies, the feed and the removed list come along, everyone still in the session is moved automatically (players who were offline follow the next time they open the site), and the old code stops working. Remove anyone unwanted first, then change the code, and they can't find the new one.
+   - **New room code** (under More): the DM can move the session to a fresh code at any time (two clicks). Turn order, enemies, the feed and the removed list come along, everyone still in the session is moved automatically (players who were offline follow the next time they open the site), and the old code stops working. Remove anyone unwanted first, then change the code, and they can't find the new one.
    - **Bestiary:** the DM's prepared enemies, saved on the DM's own computer. Import a list (CSV, pasted spreadsheet rows or JSON, one enemy per line: name, HP, AC, then optional initiative bonus, attack bonus, damage and notes), or add them one at a time. Nothing joins the fight until the DM clicks **Add to fight**, which can add several at once (Goblin 1, Goblin 2…). Enemies with an attack get an **Attack** button that rolls to hit and damage. **Download as CSV** keeps a copy or moves the list to another computer.
    - **Grei's monsters:** **Load Grei's monsters** adds the 21 monsters from Grei's monster stat sheets, with separate melee, ranged and magic AC, their attacks (rolled with Grei's stats), spells up to their Magic level, prayers up to their Prayer level, and a picture of each original stat block. The file (`monsters.json`) is DM-only and isn't published with the site, so the DM picks their own copy when asked.
    - **Editing:** **Edit** on a bestiary entry or an enemy in the fight changes its name, HP, AC, initiative, Magic level, multiattack and every attack (dice, modifiers, to-hit, extra damage, notes). **Download everything** saves the whole bestiary with all of that; the CSV keeps one attack per enemy.

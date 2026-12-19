@@ -19,8 +19,8 @@ export function bindEvents() {
 
   document.addEventListener("click", e => {
     const b = e.target.closest("[data-act]");
-    // The More menu closes once you pick something in it or click anywhere else
-    if (ui.menuOpen && !e.target.closest("#b-more") && (!e.target.closest("#more-menu") || (b && !b.disabled))) {
+    // The More menu closes once you pick something in it or click anywhere else (a button marked data-stay keeps it open)
+    if (ui.menuOpen && !e.target.closest("#b-more") && (!e.target.closest("#more-menu") || (b && !b.disabled && !b.dataset.stay))) {
       ui.menuOpen = false;
       render();   // some actions (like the rulebook) don't redraw the page themselves
     }

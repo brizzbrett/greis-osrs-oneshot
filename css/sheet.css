@@ -291,6 +291,7 @@
 .log li { display: grid; grid-template-columns: 3.2em minmax(0, 1fr); gap: 8px; }
 .log .t { font-family: var(--f-num); color: var(--muted); }
 .empty { font-size: 0.85rem; color: var(--muted); font-style: italic; margin: 0; }
+.log li.empty { display: block; } /* "Nothing yet." spans the row instead of sitting in the time column */
 
 textarea { width: 100%; min-height: 190px; resize: vertical; line-height: 1.5; font-size: 0.88rem; }
 .foot { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
