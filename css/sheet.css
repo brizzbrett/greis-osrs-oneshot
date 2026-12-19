@@ -33,6 +33,59 @@
 }
 .pip.on { background: var(--exh); border-color: var(--exh); color: var(--panel); }
 
+/* Compact vitals: small orbs with their controls on one line, then a strip of AC and speed chips */
+.hud { gap: 10px; padding: 12px 16px; }
+.hud-vitals { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 18px; }
+.meter { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; row-gap: 4px; align-items: center; }
+.mini-ring {
+  --pct: 1; width: 58px; aspect-ratio: 1; border-radius: 50%; position: relative; grid-row: span 2;
+  background: conic-gradient(var(--c) calc(var(--pct) * 1turn), var(--track) 0); display: grid; place-items: center;
+}
+.mini-ring::before { content: ""; position: absolute; inset: 6px; border-radius: 50%; background: var(--panel); }
+.mini-ring input, .mini-ring .num {
+  position: relative; font-family: var(--f-num); font-size: 1.25rem; font-weight: 600; width: 2.3em; text-align: center;
+  background: transparent; border: 1px solid transparent; padding: 0; border-radius: 6px; -moz-appearance: textfield; appearance: textfield;
+}
+.mini-ring input::-webkit-outer-spin-button, .mini-ring input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.mini-ring input:hover, .mini-ring input:focus { border-color: var(--line); }
+.meter-name { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; min-width: 0; }
+.meter-name h3 { font-size: 1rem; color: var(--c); cursor: help; }
+.meter-name .of { font-family: var(--f-num); font-size: 0.85rem; color: var(--muted); }
+.meter-note { font-size: 0.76rem; color: var(--muted); }
+.meter-ctrl { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.meter-ctrl input { width: 3.4em; }
+.meter .pips { gap: 3px; flex-wrap: nowrap; }
+.meter .pip { width: 22px; height: 22px; font-size: 0.72rem; border-radius: 5px; }
+.hud-combat { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px 18px; border-top: 1px solid var(--line); padding-top: 10px; }
+.ac-chip { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; align-items: center; cursor: help; }
+.mini-shield {
+  width: 34px; height: 38px; grid-row: span 2; display: grid; place-items: center; background: var(--robe-soft); color: var(--robe);
+  clip-path: polygon(50% 0, 100% 14%, 100% 52%, 50% 100%, 0 52%, 0 14%);
+}
+.mini-shield .num { font-size: 1.05rem; line-height: 1; margin-top: -4px; }
+.mini-shield.speed { clip-path: none; border-radius: 50%; width: 36px; height: 36px; }
+.mini-shield.speed .num { margin-top: 0; }
+.mini-shield.speed.slow { background: var(--bad-soft); color: var(--bad); }
+.ac-chip .pray-bit { color: var(--pray); }
+.ac-mods { font-size: 0.82rem; color: var(--muted); white-space: nowrap; }
+.ac-mods b { font-family: var(--f-num); font-weight: 600; color: var(--ink); }
+@media (max-width: 1100px) { .hud-vitals { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* Phones: one orb per row, controls on the right; the chips go two by two */
+@media (max-width: 600px) {
+  .hud { padding: 10px 12px; }
+  .hud-vitals { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .meter { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .mini-ring { grid-row: auto; width: 50px; }
+  .mini-ring input, .mini-ring .num { font-size: 1.1rem; }
+  .hud-combat { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; }
+}
+/* Very narrow phones: controls drop under the name */
+@media (max-width: 380px) {
+  .meter { grid-template-columns: auto minmax(0, 1fr); }
+  .mini-ring { grid-row: span 2; }
+  .meter-ctrl { grid-column: 2; }
+}
+
 /* Combat styles: AC + modifiers */
 .combat { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 0.8fr); gap: 14px; }
 @media (max-width: 1000px) { .combat { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

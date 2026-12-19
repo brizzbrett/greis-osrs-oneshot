@@ -22,7 +22,8 @@ function orb(key, title, color, cur, max, ctrlHtml, note) {
     </div>`;
 }
 
-export function renderVitals() {
+// The controls and notes for HP, prayer, special and exhaustion, shared by the classic and compact vitals
+export function vitalParts() {
   const hpCtrl = `<input id="u-hpAmt" type="number" min="0" data-ui="hpAmt" value="${ui.hpAmt}" aria-label="HP amount">
       ${btn("hp-dmg", null, "Damage", "tiny")}${btn("hp-heal", null, "Heal", "tiny")}`;
   const ppCtrl = `<input id="u-ppAmt" type="number" min="0" data-ui="ppAmt" value="${ui.ppAmt}" aria-label="Prayer amount">
@@ -35,8 +36,15 @@ export function renderVitals() {
     ? `<span class="dead">Level 6: you die.</span> Long rest clears exhaustion.`
     : (state.exh ? `<strong style="color:var(--exh)">−${d20Pen()} to all d20 rolls, −${5 * state.exh} ft speed.</strong> ` : "Each level: −2 to d20 rolls, −5 ft speed. ")
       + `Level 6 is death.${isCls("wizard") ? " Surging Power adds 2." : ""} Long rest clears it.`;
+  const tempHp = Math.max(0, state.hp - hpMax());
+  const bloodied = !tempHp && hpMax() > 0 && state.hp <= hpMax() / 2;
+  return { hpCtrl, ppCtrl, specCtrl, drain, pips, exhNote, tempHp, bloodied };
+}
+
+export function renderVitals() {
+  const { hpCtrl, ppCtrl, specCtrl, drain, pips, exhNote, tempHp, bloodied } = vitalParts();
   return `<section class="vitals" aria-label="Vitals">
-      ${orb("hp", "Hitpoints", "hp", state.hp, hpMax(), hpCtrl, state.hp > hpMax() ? `<strong style="color:var(--good)">${state.hp - hpMax()} temporary HP</strong>` : state.hp <= hpMax() / 2 && hpMax() > 0 ? "Bloodied (half HP or less)" : "")}
+      ${orb("hp", "Hitpoints", "hp", state.hp, hpMax(), hpCtrl, tempHp ? `<strong style="color:var(--good)">${tempHp} temporary HP</strong>` : bloodied ? "Bloodied (half HP or less)" : "")}
       ${orb("pp", "Prayer", "pray", state.pp, ppMax(), ppCtrl, drain ? `Draining <span class="drain">${drain}</span> per turn` : "No prayers active")}
       ${orb("spec", "Special", "spec", state.spec, 100, specCtrl, "Regains 10% at end of turn. Full on short or long rest.")}
       <div class="orb" style="--c:var(--exh)">

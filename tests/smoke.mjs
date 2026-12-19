@@ -89,6 +89,14 @@ for (const [cls, width] of [["warrior", 1280], ["ranger", 1280], ["wizard", 1280
   check(!(await isFolded(p, "spells")), "buying runes opens the spellbook");
   await click(p, "#b-more"); await click(p, "#b-panels-reset");
   check(!(await isFolded(p, "weapon")), "Reset puts the panels back to their defaults");
+  check(!!(await p.$(".hud")) && !(await p.$(".vitals")), "vitals start compact");
+  await click(p, "#b-more"); await click(p, "#b-vitals-classic");
+  check(!!(await p.$(".vitals")) && !!(await p.$(".combat")) && !(await p.$(".hud")), "More, Vitals, Classic brings back the big orbs and cards");
+  await fill(p, "#u-hpAmt", 3); await click(p, "#b-hp-dmg");
+  check(await p.inputValue("#f-hp") === "32", "damage works in the classic vitals");
+  await p.reload(); await p.waitForTimeout(300);
+  check(!!(await p.$(".vitals")), "the vitals style is remembered after a reload");
+  await click(p, "#b-more"); await click(p, "#b-vitals-compact");
   await p.setViewportSize({ width: 600, height: 900 }); await p.waitForTimeout(200);
   check(await p.$$eval(".grid .col", c => c.length) === 1, "a narrow window gets one column");
   await ctx.close();

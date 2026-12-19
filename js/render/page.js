@@ -5,7 +5,8 @@ import { inRoom, isDM } from "../session.js";
 import { renderChooser } from "./chooser.js";
 import { renderBar } from "./bar.js";
 import { PANELS, renderCombat, renderDeath, renderVitals } from "./panels.js";
-import { NARROW, sheetLayout } from "../layout.js";
+import { NARROW, classicVitals, sheetLayout } from "../layout.js";
+import { renderHud } from "./hud.js";
 import { renderTable } from "./table.js";
 import { renderDM } from "./dm.js";
 
@@ -29,10 +30,10 @@ export function render() {
     document.getElementById("app").innerHTML =
       renderBar() +
       `<main class="wrap">
-          ${renderVitals()}
+          ${classicVitals() ? renderVitals() : renderHud()}
           ${state.hp <= 0 ? renderDeath() : ""}
           ${inRoom() ? renderTable() : ""}
-          ${renderCombat()}
+          ${classicVitals() ? renderCombat() : ""}
           ${renderSheetGrid()}
         </main>`;
   }

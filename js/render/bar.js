@@ -8,6 +8,7 @@ import { cdef, hasBedroll, speed, speedWhy } from "../derived.js";
 import { btn } from "../ui.js";
 import { renderDice } from "./panels.js";
 import { renderSessionPanel } from "./table.js";
+import { classicVitals } from "../layout.js";
 
 function renderRest() {
   const bed = hasBedroll();
@@ -68,6 +69,10 @@ function renderMoreMenu() {
         ${btn("rules", null, "Rulebook")}
         ${net.api && !inRoom() ? btn("session", null, "Play together") : ""}
       </div>
+      <div class="more-panels"><span class="small muted">Vitals</span><div class="seg" role="group" aria-label="Vitals style">
+        <button type="button" id="b-vitals-compact" data-act="vitals-style" data-arg="compact" aria-pressed="${!classicVitals()}">Compact</button>
+        <button type="button" id="b-vitals-classic" data-act="vitals-style" data-arg="classic" aria-pressed="${classicVitals()}">Classic</button>
+      </div></div>
       <div class="more-panels"><span class="small muted">Panels</span>${btn("panels-fold", null, "Fold all", "tiny")}${btn("panels-open", null, "Open all", "tiny")}${btn("panels-reset", null, "Reset", "tiny", false, ` title="Fold and open panels as they start for your class"`)}</div>
       <div class="more-theme">${themePicker()}</div>
       <p class="small muted more-status">${esc(status.text)}</p>

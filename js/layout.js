@@ -29,6 +29,11 @@ export function sheetLayout() {
 // Every foldable panel on the screen that's showing
 export const screenPanels = () => (isDM() ? DM_PANELS : sheetLayout().map(p => p.key));
 
+// Compact vitals (small orbs and chips) unless the player picked the classic big orbs, remembered in this browser
+const VITALS_KEY = "greis-vitals";
+export const classicVitals = () => readPref(VITALS_KEY) === "classic";
+export const setVitalsStyle = style => writePref(VITALS_KEY, style === "classic" ? "classic" : "");
+
 // Spells need runes: from the pouch, or free from a staff
 const hasRunes = () => Object.values(state.runes || {}).some(n => n > 0) || runesOf(wielded()).length > 0;
 
