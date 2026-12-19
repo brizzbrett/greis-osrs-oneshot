@@ -619,6 +619,28 @@ input[type="number"] { width: 4.2em; font-variant-numeric: tabular-nums; }
 .dice { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .roll-out { font-family: var(--f-num); font-size: 1.05rem; min-height: 1.4em; }
 .roll-out b { font-size: 1.6rem; color: var(--robe); margin-left: 4px; }
+/* Dice tray: opens under the sticky top bar so manual rolls are always one tap away */
+.dice-tray {
+  flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px;
+  border: 1px solid var(--line); background: var(--panel); border-radius: 12px; padding: 8px 12px;
+}
+.dice-set { display: flex; align-items: center; gap: 6px; }
+.dice-set input { width: 3.6em; }
+.dice-tray .roll-out { flex: 1 1 14em; font-size: 0.95rem; line-height: 1.2; }
+.dice-tray .roll-out b { font-size: 1.35rem; }
+/* On phones the top bar is already tall, so the tray docks to the bottom of the screen, in thumb reach */
+@media (max-width: 600px) {
+  .dice-tray {
+    position: fixed; z-index: 6; gap: 6px 10px;
+    left: max(8px, env(safe-area-inset-left, 0px)); right: max(8px, env(safe-area-inset-right, 0px));
+    bottom: max(8px, env(safe-area-inset-bottom, 0px));
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18);
+  }
+  .dice-tray .dice .btn { flex: 1 0 auto; }
+  .dice-tray .dice { flex: 1 1 100%; }
+  body:has(.dice-tray) { padding-bottom: 150px; }
+  body:has(.dice-tray) .toast { bottom: calc(140px + env(safe-area-inset-bottom, 0px)); }
+}
 
 .log { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 0.84rem; max-height: 260px; overflow-y: auto; }
 .log li { display: grid; grid-template-columns: 3.2em minmax(0, 1fr); gap: 8px; }
@@ -1645,7 +1667,7 @@ mark { background: color-mix(in srgb, var(--spec) 35%, transparent); color: inhe
 
   const ui = {
     hpAmt: 1, ppAmt: 1, filter: "all", diceN: 1, diceMod: 0, newItem: "", newSkill: "", newName: "",
-    resetArm: false, restOpen: false,
+    resetArm: false, restOpen: false, diceOpen: readPref("greis-dice-open") === "1",
     wearPick: "", effStat: "magic", effAmt: 5, effTurns: 2, shop: 0, buyQty: 1, caName: "", caM: 0, caR: 0, caG: 0,
     adv: false, bloodied: false, far: false, beast: false, ammo: "", allyPick: "", allyWho: "",
     dc: 10, saveAdv: false, saveDis: false,
@@ -1993,8 +2015,10 @@ mark { background: color-mix(in srgb, var(--spec) 35%, transparent); color: inhe
         ${btn("rules", null, "Rulebook")}
         ${themePicker()}
         ${net.api ? btn("session", null, inRoom() ? `Room ${esc(net.code)}` : "Play together", inRoom() ? "primary" : "", false, ` aria-expanded="${ui.sessOpen}"`) : ""}
+        ${btn("dice-tray", null, "Dice", ui.diceOpen ? "primary" : "", false, ` aria-expanded="${ui.diceOpen}" aria-controls="dice-tray"`)}
       </div>
       <span class="status" id="status" data-s="${status.s}">${esc(status.text)}</span>
+      ${ui.diceOpen ? renderDice() : ""}
       ${ui.restOpen ? renderRest() : ""}
       ${ui.sessOpen ? renderSessionPanel() : ""}
     </div></header>`;
@@ -2408,17 +2432,16 @@ mark { background: color-mix(in srgb, var(--spec) 35%, transparent); color: inhe
 
   function renderDice() {
     const lr = state.lastRoll;
-    const dice = [4, 6, 8, 10, 12, 20, 100].map(s => btn("dice", s, "d" + s, "tiny")).join("");
-    return `<section class="panel" aria-labelledby="h-dice">
-      <div class="panel-head"><h2 id="h-dice">Dice</h2>
-        <span class="sub dice">
-          <input id="u-diceN" type="number" min="1" max="20" data-ui="diceN" value="${ui.diceN}" aria-label="Number of dice"> dice, mod
-          <input id="u-diceMod" type="number" data-ui="diceMod" value="${ui.diceMod}" aria-label="Modifier">
-        </span>
-      </div>
-      <div class="dice">${dice}</div>
-      <div class="roll-out" aria-live="polite">${lr ? `${esc(lr.label)}: ${esc(lr.detail)}<b>${lr.total}</b>` : `<span class="muted small" style="font-family:var(--f-body)">Attack, spell and initiative rolls show here too.</span>`}</div>
-    </section>`;
+    const dice = [4, 6, 8, 10, 12, 20, 100].map(n => btn("dice", n, "d" + n, "tiny")).join("");
+    return `<div class="dice-tray" id="dice-tray" role="group" aria-label="Dice">
+      <span class="dice-set">
+        <input id="u-diceN" type="number" min="1" max="20" data-ui="diceN" value="${ui.diceN}" aria-label="Number of dice">
+        <span class="small muted">dice, mod</span>
+        <input id="u-diceMod" type="number" data-ui="diceMod" value="${ui.diceMod}" aria-label="Modifier">
+      </span>
+      <span class="dice">${dice}</span>
+      <span class="roll-out" aria-live="polite">${lr ? `${esc(lr.label)}: ${esc(lr.detail)}<b>${lr.total}</b>` : `<span class="muted small" style="font-family:var(--f-body)">Attack, spell and initiative rolls show here too.</span>`}</span>
+    </div>`;
   }
 
   function renderSaves() {
@@ -2813,7 +2836,7 @@ mark { background: color-mix(in srgb, var(--spec) 35%, transparent); color: inhe
           ${renderCombat()}
           <div class="grid">
             <div class="col">${renderWeapon()}${renderAbilities()}${cdef().order.map(k => MAIN[k]()).join("")}</div>
-            <div class="col">${renderArmour()}${renderRunes()}${renderStats()}${renderItems()}${renderShop()}${renderDice()}${renderSaves()}${renderSkills()}${renderLog()}${renderNotes()}</div>
+            <div class="col">${renderArmour()}${renderRunes()}${renderStats()}${renderItems()}${renderShop()}${renderSaves()}${renderSkills()}${renderLog()}${renderNotes()}</div>
           </div>
         </main>`;
     }
@@ -3404,6 +3427,7 @@ mark { background: color-mix(in srgb, var(--spec) 35%, transparent); color: inhe
     "short-rest": () => { mutate(() => { state.spec = 100; return "Short rest: special energy full"; }); toast("Special energy full"); },
     "refill-pp": () => { mutate(() => { state.pp = ppMax(); return `Prayed at altar: prayer ${state.pp}`; }); toast("Prayer points full"); },
     "rest-menu": () => { ui.restOpen = !ui.restOpen; render(); },
+    "dice-tray": () => { ui.diceOpen = !ui.diceOpen; writePref("greis-dice-open", ui.diceOpen ? "1" : ""); render(); },
     "rest-bedroll": () => { if (!hasBedroll()) return; longRest("bedroll", 0); toast("Rested: full HP, prayer and special, exhaustion cleared"); },
     "rest-inn": () => { longRest("inn", 10); toast(`Rested at the inn: HP ${state.hp} (10 temporary), advantage on hits for the first round`); },
     "inn-adv-done": () => mutate(() => { state.innAdv = false; return "Inn advantage used up"; }),

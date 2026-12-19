@@ -9,13 +9,14 @@ A character sheet for Grei's homebrew tabletop one-shot, set in a world inspired
 1. Open the link, type your character's name and pick a class: Warrior, Ranger, Wizard or Priest.
 2. You start with that class's stats, armour, weapon, pack and coins.
 3. During play, use **End turn** to tick special energy back up, drain active prayers and count down boosts.
+4. **Dice** in the top bar opens a dice tray that stays in view while you scroll, for manual rolls and to see your last attack, spell or initiative roll. On a phone it sits at the bottom of the screen. It remembers whether you left it open.
 
 The sheet covers:
 
 - HP, prayer points, special energy and exhaustion, plus death saves when you're down
 - AC from your worn armour, and to-hit and damage bonuses
 - Weapon attacks and specials, the spellbook with rune costs, and prayers
-- Potions, food, shops, life skills, saves and checks, and a dice roller
+- Potions, food, shops, life skills, and saves and checks
 - A searchable rulebook with the text of all of Grei's rule PDFs, plus an FAQ for questions the PDFs don't answer
 - God themes: each class follows its god (Warrior Bandos, Ranger Armadyl, Wizard Zaros, Priest Saradomin), with the god's colours and symbol on the page. Pick another god (Zamorak, Guthix, Seren and the rest) from the Theme menu, plus light or dark
 
