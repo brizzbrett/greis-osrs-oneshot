@@ -41,7 +41,7 @@ The sheet covers:
 
 **Stuck on "Couldn't reach the session server"?** Ad and tracker blockers often block the sign-in and database the sessions need, including the ones built into Opera GX and Brave. Click the shield icon in the address bar and turn blocking off for this site, then reload.
 
-Sessions run on Firebase Realtime Database with anonymous sign-in, so nobody needs an account. The Firebase config in `net.js` is meant to be public. The database's security rules decide who can read and change what; the current rules are in `database.rules.json` (paste them into the Firebase console under Realtime Database, then Rules).
+Sessions run on Firebase Realtime Database with anonymous sign-in, so nobody needs an account. The Firebase config in `js/net.js` is meant to be public. The database's security rules decide who can read and change what; the current rules are in `database.rules.json` (paste them into the Firebase console under Realtime Database, then Rules).
 
 **Owlbear Rodeo:** add `https://brizzbrett.github.io/greis-osrs-oneshot/manifest.json` as a custom extension and the sheet opens in a panel next to the map.
 
@@ -57,3 +57,26 @@ Game and rules by Grei. Sheet built for the playtest.
 God symbols from the [Old School RuneScape Wiki](https://oldschool.runescape.wiki/), © Jagex.
 
 Fan-made and not affiliated with Jagex or RuneScape.
+
+## Working on the code
+
+There's no build step: GitHub Pages serves the files as they are. The page uses JavaScript modules, which browsers won't run from a `file://` address, so to try changes locally run `python3 -m http.server 8000` in this folder and open http://localhost:8000.
+
+| File | What's in it |
+|---|---|
+| `index.html` | The page shell: fonts, stylesheets, the rulebook drawer and the toast |
+| `css/theme.css` | Light and dark colours, and each god's theme and symbol |
+| `css/base.css` | Page basics, type, the top bar and buttons |
+| `css/sheet.css` | The character sheet: orbs, combat cards, panels, the dice tray |
+| `css/rulebook.css`, `css/session.css` | The rulebook drawer; the class picker, sessions and the DM screen |
+| `js/main.js` | Entry point: wires up events, loads the saved sheet, connects to sessions |
+| `js/data.js`, `js/data/rulebook.js` | Game data from Grei's PDFs; the rulebook and FAQ text |
+| `js/state.js`, `js/save.js` | The sheet state, undo and the log; saving it |
+| `js/derived.js` | Values worked out from the sheet: max HP, AC, modifiers, rolls |
+| `js/render/` | Building the page: `page.js` redraws it, the rest build its parts |
+| `js/actions/` | What each button does (`sheet.js` for players, `session.js` for sessions and the DM) |
+| `js/events.js` | Page-wide listeners: clicks on `data-act` buttons, typing, keyboard shortcuts |
+| `js/session.js`, `js/bestiary.js`, `js/net.js` | Live sessions, the DM's bestiary, and the Firebase connection |
+| `js/theme.js`, `js/rulebook.js`, `js/ui.js`, `js/util.js` | Theme picker, rulebook drawer, small UI and general helpers |
+
+Every button has `data-act="<name>"`; `js/events.js` looks the name up in `js/actions/` and runs it. Actions change the sheet through `mutate()` (in `js/state.js`), which saves an undo step, logs what happened, saves and redraws.

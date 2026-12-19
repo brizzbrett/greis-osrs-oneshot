@@ -1,0 +1,43 @@
+/* The rulebook drawer. */
+/* ---------- Rulebook drawer ---------- */
+.drawer {
+  position: fixed; top: 0; right: 0; bottom: 0; z-index: 15;
+  width: min(560px, 100vw);
+  background: var(--panel); border-left: 1px solid var(--line);
+  box-shadow: -18px 0 40px rgba(10, 16, 35, 0.18);
+  display: flex; flex-direction: column;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+.drawer-head { padding: 14px 18px 10px; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 10px; }
+.drawer-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.drawer-top h2 { font-size: 1.45rem; }
+#rules-q { width: 100%; padding: 7px 10px; }
+.tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.tabs button { border: 1px solid var(--line); background: var(--paper); border-radius: 999px; padding: 4px 12px; font-size: 0.84rem; }
+.tabs button[aria-selected="true"] { background: var(--robe); color: var(--robe-ink); border-color: var(--robe); }
+.drawer-body { overflow-y: auto; padding: 16px 18px 28px; display: flex; flex-direction: column; gap: 22px; }
+.rsec { display: flex; flex-direction: column; gap: 8px; }
+.rsec h3 { font-size: 1.15rem; display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.src { font-family: var(--f-body); font-size: 0.72rem; font-weight: 400; color: var(--muted); letter-spacing: 0.03em; }
+.rlist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.rlist li { padding: 7px 0; border-top: 1px solid var(--line); font-size: 0.9rem; max-width: 65ch; }
+.rlist li:first-child { border-top: 0; }
+.rlist b { font-weight: 700; }
+.rlist .rlvl { font-family: var(--f-num); color: var(--robe); display: inline-block; min-width: 2.4ch; margin-right: 8px; }
+.rintro { margin: 0 0 6px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; font-size: 0.9rem; font-weight: 600; max-width: 65ch; }
+.faq { margin: 0; display: flex; flex-direction: column; }
+.faq > div { padding: 8px 0; border-top: 1px solid var(--line); max-width: 65ch; }
+.faq > div:first-child { border-top: 0; }
+.faq dt { font-weight: 700; font-size: 0.9rem; }
+.faq dd { margin: 2px 0 0; font-size: 0.9rem; }
+.rlist .rcost { display: block; font-size: 0.8rem; color: var(--muted); margin-top: 2px; }
+.cls { border: 1px solid var(--line); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 8px; background: var(--paper); }
+.cls h4 { margin: 0; font-family: var(--f-display); font-size: 1.1rem; }
+.cls.mine { border-color: var(--robe); box-shadow: inset 0 0 0 1px var(--robe); }
+.cls-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 4px 10px; font-size: 0.84rem; }
+.cls-stats span { display: flex; justify-content: space-between; gap: 6px; }
+.cls-stats .num { font-size: 0.95rem; }
+.cls p { margin: 0; font-size: 0.86rem; }
+mark { background: color-mix(in srgb, var(--spec) 35%, transparent); color: inherit; border-radius: 3px; padding: 0 1px; }
