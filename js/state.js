@@ -84,7 +84,7 @@ export function setConnecting(v) { connecting = v; }
 
 export const ui = {
   hpAmt: 1, ppAmt: 1, filter: "all", diceN: 1, diceMod: 0, newItem: "", newSkill: "", newName: "",
-  resetArm: false, moreSpells: false, morePrayers: false, restOpen: false, menuOpen: false, diceOpen: readPref("greis-dice-open") === "1",
+  resetArm: false, drums: false, drumsLeft: 0, moreSpells: false, morePrayers: false, restOpen: false, menuOpen: false, diceOpen: readPref("greis-dice-open") === "1",
   wearPick: "", effStat: "magic", effAmt: 5, effTurns: 2, shop: 0, buyQty: 1, caName: "", caM: 0, caR: 0, caG: 0,
   adv: false, bloodied: false, far: false, beast: false, ammo: "", allyPick: "", allyWho: "",
   dc: 10, saveAdv: false, saveDis: false,

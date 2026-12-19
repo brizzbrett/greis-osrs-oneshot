@@ -4,7 +4,7 @@ import { ARMOUR, ITEM_CAT, ITEM_LIST, KIND, PRAYERS, PRAYER_BY, RUNES, RUNE_NAME
 import { state, ui } from "../state.js";
 import { buffPrayers, inRoom, net, targetEnemy } from "../session.js";
 import { STYLE, acTotal, armourSum, arrowItems, attackOpts, avarice, cdef, currentArrows, d20Pen, dmgMod, drainPerTurn, eff, effSum, fxSum, gearLvl, hitNet, hpMax, initBonus, isCls, isFree, itemInfo, mod, ppLess, ppMax, prayerBits, prayerCost, prayerSum, runeList, runesOf, slotsUsed, speed, speedWhy, spellCheck, staffSpellBonus, wearing, wielded } from "../derived.js";
-import { btn, chip, foldTitle, panel, runeDot } from "../ui.js";
+import { btn, chip, foldTitle, logText, panel, runeDot } from "../ui.js";
 
 function orb(key, title, color, cur, max, ctrlHtml, note) {
   const pct = max > 0 ? clamp(cur / max, 0, 1) : 0;
@@ -102,7 +102,7 @@ export function renderWeapon() {
   const arrowDmg = bow && arrows ? itemInfo(arrows).ammo.dmg : 0;
   const dmgTxt = w ? `${w.dmg}${fmt(dmgMod(style) + arrowDmg)}${o.extra.map(x => " +" + x.dice).join("")}` : "—";
   const hitTxt = fmt(hitNet(style) + o.hitBonus.reduce((a, b) => a + b.v, 0));
-  const toggles = [chip("adv", "Advantage")];
+  const toggles = [chip("adv", "Advantage"), chip("drums", ui.drums ? `Drums of War (${ui.drumsLeft === 1 ? "last turn" : "2 turns"})` : "Drums of War")];
   if (state.innAdv) toggles.push(btn("inn-adv-done", null, "Inn rest: advantage this round · Done", "tiny primary"));
   if (isCls("warrior")) toggles.push(chip("bloodied", "Target is bloodied"));
   if (isCls("ranger")) toggles.push(chip("far", "Target 15+ ft away"), chip("beast", "Target is a beast"));
@@ -132,7 +132,7 @@ export function renderWeapon() {
           ${sp ? btn("special", null, `${sp.n} (${sp.cost != null ? sp.cost + "%" : "no cost listed"})`, "", !canSpec) : ""}
         </div>
         ${sp ? `<p class="small muted" style="margin:0"><b>${sp.n}:</b> ${sp.desc}. ${sp.kind === "attack" ? "Takes your action." : "Bonus action."}</p>` : ""}
-        <p class="small muted" style="margin:0">${isCls("ranger") ? "Advantage and Target is a beast also apply to spells. Precision is for ranged weapons only." : "Advantage also applies to spells."}</p>
+        <p class="small muted" style="margin:0">${isCls("ranger") ? "Advantage and Target is a beast also apply to spells. Precision is for ranged weapons only." : "Advantage also applies to spells."} Tick Drums of War when a warrior drums for you: advantage on hit and damage, for spells too, and it turns off after 2 of your turns.</p>
       </div>
     `);
 }
@@ -433,7 +433,7 @@ export function renderDice() {
         <input id="u-diceMod" type="number" data-ui="diceMod" value="${ui.diceMod}" aria-label="Modifier">
       </span>
       <span class="dice">${dice}</span>
-      <span class="roll-out" aria-live="polite">${lr ? `${esc(lr.label)}: ${esc(lr.detail)}<b>${lr.total}</b>` : `<span class="muted small" style="font-family:var(--f-body)">Attack, spell and initiative rolls show here too.</span>`}</span>
+      <span class="roll-out" aria-live="polite">${lr ? `${esc(lr.label)}: ${logText(lr.detail)}<b>${lr.total}</b>` : `<span class="muted small" style="font-family:var(--f-body)">Attack, spell and initiative rolls show here too.</span>`}</span>
     </div>`;
 }
 
@@ -472,7 +472,7 @@ export function renderDeath() {
 }
 
 export function renderLog() {
-  const items = state.log.slice(0, 40).map(e => `<li><span class="t">T${e.t}</span><span>${esc(e.m)}</span></li>`).join("");
+  const items = state.log.slice(0, 40).map(e => `<li><span class="t">T${e.t}</span><span>${logText(e.m)}</span></li>`).join("");
   return panel("log", `${foldTitle("log", `Turn log`)}<span class="sub">Useful for playtest feedback</span>`, `
       <ul class="log">${items || `<li class="empty">Nothing yet.</li>`}</ul>
     `);

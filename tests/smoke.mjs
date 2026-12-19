@@ -51,6 +51,10 @@ for (const [cls, width] of [["warrior", 1280], ["ranger", 1280], ["wizard", 1280
   check(await click(p, `[data-act="choose"][data-arg="${cls}"]`), `${L} choose the class`);
   await click(p, "#b-more"); await click(p, "#b-panels-open");
   check(await click(p, "#b-attack"), `${L} attack`);
+  await click(p, 'label[for="u-drums"]'); await click(p, "#b-attack");
+  const drumLines = await p.evaluate(() => [...document.querySelectorAll(".log li")].slice(0, 2).map(l => l.textContent));
+  check(/roll 2 of 2/i.test(drumLines[0]) && /roll 1 of 2/i.test(drumLines[1]) && drumLines.join("").includes("✓"), `${L} Drums of War logs both rolls, marking the ones that count`);
+  await click(p, 'label[for="u-drums"]');
   await click(p, '[data-act="special"]');
   check(await click(p, '[data-act="pray"]'), `${L} turn on a prayer`);
   if (cls === "wizard") check(await click(p, '[data-act="cast"]'), `${L} cast a spell`);

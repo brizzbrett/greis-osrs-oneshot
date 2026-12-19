@@ -9,6 +9,13 @@ import { toast } from "../ui.js";
 import { render } from "../render/page.js";
 import { isFolded, screenPanels, setAllFolded, setFolded, setVitalsStyle } from "../layout.js";
 
+// Log an attack. Two rolls (Drums of War) get a line each: the first is logged here, the second is returned for mutate to log
+function logRolls(head, res, tail) {
+  if (!res.rolls) return `${head}: ${res.text}${tail}`;
+  log(`${head}: ${res.rolls[0]}`);
+  return `${head}: ${res.rolls[1]}${tail}`;
+}
+
 function endTurn() {
   // In a session you can only end your own turn, and only once per turn
   if (inRoom() && !isDM()) {
@@ -44,6 +51,8 @@ function endTurn() {
     if (preserve && state.effects.some(e => e.potion)) notes.push("Preserve held potion effects");
     state.ate = 0;
     if (state.innAdv) { state.innAdv = false; notes.push("inn advantage used"); }
+    // Drums of War lasts 2 of your turns from when you tick it
+    if (ui.drums) { ui.drumsLeft = (ui.drumsLeft || 2) - 1; if (ui.drumsLeft <= 0) { ui.drums = false; ui.drumsLeft = 0; notes.push("Drums of War ended"); } }
     const t = state.turn;
     state.turn += 1;
     state.log.unshift({ t, m: "End of turn" + (notes.length ? ": " + notes.join(", ") : "") });
@@ -181,11 +190,12 @@ export const sheetHandlers = {
         arrows.qty -= 1; dmgBonus = ai.dmg;
         if (ai.poison) o.extra.push({ label: "poison", dice: ai.poison });
       }
-      res = rollAttack({ style, dice: w.dmg, adv: o.adv, hitBonus: o.hitBonus, dmgBonus, extra: o.extra });
+      res = rollAttack({ style, dice: w.dmg, adv: o.adv, dmgAdv: o.dmgAdv, hitBonus: o.hitBonus, dmgBonus, extra: o.extra });
       state.lastRoll = { label: w.n, detail: res.text + " ·", total: res.dmg };
-      return `${w.n}${vsTarget()}: ${res.text}${arrows ? ` (${arrows.qty} ${arrows.name.toLowerCase()} left)` : ""}`;
+      const left = arrows ? ` (${arrows.qty} ${arrows.name.toLowerCase()} left)` : "";
+      return logRolls(`${w.n}${vsTarget()}`, res, left);
     });
-    toast(`${w.n}: ${res.hit} to hit, ${res.dmg} damage`);
+    toast(`${w.n}: ${res.hit} to hit, ${res.dmg} damage${res.adv ? " (advantage)" : ""}`);
   },
   "special": () => {
     const w = wielded(), sp = w && SPECIALS[w.type];
@@ -234,13 +244,19 @@ export const sheetHandlers = {
           if (ai.poison) o.extra.push({ label: "poison", dice: ai.poison });
         }
         if (sp.extra) o.extra.push({ label: sp.n, dice: sp.extra });
-        results.push(rollAttack({ style, dice: w.dmg, adv: o.adv, hitBonus: o.hitBonus, dmgBonus, extra: o.extra }));
+        results.push(rollAttack({ style, dice: w.dmg, adv: o.adv, dmgAdv: o.dmgAdv, hitBonus: o.hitBonus, dmgBonus, extra: o.extra }));
       }
       const total = results.reduce((a, r) => a + r.dmg, 0);
       state.lastRoll = hits > 1
         ? { label: sp.n, detail: results.map((r, i) => `#${i + 1} ${r.hit} to hit, ${r.dmg} dmg`).join(" · ") + " · total if all hit", total }
         : { label: sp.n, detail: results[0].text + " ·", total };
-      return `${sp.n}${vsTarget()} (${w.n}, spec ${state.spec}%): ${results.map(r => r.text).join(" | ")}${sp.note ? ` · ${sp.note}` : ""}`;
+      const head = `${sp.n}${vsTarget()} (${w.n}, spec ${state.spec}%)`, note = sp.note ? ` · ${sp.note}` : "";
+      // With Drums of War each hit is two rolls, so each gets its own lines
+      if (results.some(r => r.rolls)) {
+        results.slice(0, -1).forEach((r, i) => logRolls(`${head}${hits > 1 ? ` hit ${i + 1}` : ""}`, r, ""));
+        return logRolls(`${head}${hits > 1 ? ` hit ${hits}` : ""}`, results[hits - 1], note);
+      }
+      return `${head}: ${results.map(r => r.text).join(" | ")}${note}`;
     });
     toast(hits > 1 ? `${sp.n}: ${results.map(r => `${r.hit}/${r.dmg}`).join(", ")} (to hit/damage)` : `${sp.n}: ${results[0].hit} to hit, ${results[0].dmg} damage${sp.note ? ". " + sp.note : ""}`);
   },
@@ -257,10 +273,11 @@ export const sheetHandlers = {
       }
       if (sp.d) {
         const o = attackOpts("magic");
-        res = rollAttack({ style: "magic", dice: sp.d, adv: o.adv || sp.n === "Magic Dart", hitBonus: o.hitBonus, dmgBonus: staffSpellBonus(sp), extra: [] });
+        res = rollAttack({ style: "magic", dice: sp.d, adv: o.adv || sp.n === "Magic Dart", dmgAdv: o.dmgAdv, hitBonus: o.hitBonus, dmgBonus: staffSpellBonus(sp), extra: [] });
         state.lastRoll = { label: sp.n, detail: res.text + " ·", total: res.dmg };
       }
-      return `Cast ${sp.n}${sp.d ? vsTarget() : ""} (${spent.join(", ") || "free"})${res ? " · " + res.text : ""}`;
+      const head = `Cast ${sp.n}${sp.d ? vsTarget() : ""} (${spent.join(", ") || "free"})`;
+      return res ? logRolls(head, res, "") : head;
     });
     toast(res ? `${sp.n}: ${res.hit} to hit, ${res.dmg} damage` : `Cast ${sp.n}`);
   },
@@ -353,7 +370,7 @@ export const sheetHandlers = {
     mutate(() => { state.exh = clamp(state.exh + 2, 0, 6); return `Surging Power: exhaustion ${state.exh}${state.exh >= 6 ? " (dead)" : ""}`; });
     toast(state.exh >= 6 ? "Exhaustion 6: your character dies" : `Surging Power: exhaustion ${state.exh}`);
   },
-  "drums": () => { if (state.daily.drums) return; mutate(() => { state.daily.drums = true; return "Drums of War: allies have advantage on attack and damage rolls for 2 turns"; }); toast("Drums of War: allies get advantage for 2 turns"); },
+  "drums": () => { if (state.daily.drums) return; mutate(() => { state.daily.drums = true; return "Drums of War: allies have advantage on attack and damage rolls for 2 turns (tick Drums of War on your Weapon panel)"; }); toast("Drums of War: allies get advantage for 2 turns"); },
   "holybook": () => { if (state.daily.holybook) return; mutate(() => { state.daily.holybook = true; state.pp = ppMax(); return `Holy book: prayer restored to ${state.pp}`; }); toast("Prayer points restored"); },
   "rune": arg => {
     const [k, dir] = String(arg).split("-");

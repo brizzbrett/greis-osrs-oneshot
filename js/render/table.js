@@ -3,7 +3,7 @@ import { STANDALONE, clamp, esc } from "../util.js";
 import { CLASSES } from "../data.js";
 import { ui } from "../state.js";
 import { enemyPub, entryName, inRoom, isDM, myTurn, net, turnOrder } from "../session.js";
-import { btn } from "../ui.js";
+import { btn, logText } from "../ui.js";
 
 export function mbar(label, v, max, c) {
   const pct = max > 0 ? clamp(Math.round((100 * v) / max), 0, 100) : 0;
@@ -111,7 +111,7 @@ export function renderFeedBlock(dm) {
   let items = net.log.slice();
   if (dm) items = items.concat(Object.entries((net.dm && net.dm.log) || {}).map(([id, e]) => Object.assign({ id, secret: true }, e)));
   items.sort((a, b) => (b.ts || 0) - (a.ts || 0));
-  const li = items.slice(0, 80).map(e => `<li class="${e.secret ? "secret" : ""}"><span class="t">${e.ts ? new Date(e.ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : ""}</span><span><b>${esc(e.name || "")}</b>${e.secret ? ` <span class="otag">only you</span>` : ""} ${esc(e.text || "")}</span></li>`).join("");
+  const li = items.slice(0, 80).map(e => `<li class="${e.secret ? "secret" : ""}"><span class="t">${e.ts ? new Date(e.ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : ""}</span><span><b>${esc(e.name || "")}</b>${e.secret ? ` <span class="otag">only you</span>` : ""} ${logText(e.text || "")}</span></li>`).join("");
   return `<div class="panel-head"><h2>Table feed</h2>${dm ? btn("dm-clear-feed", null, "Clear feed", "tiny danger") : `<span class="sub">Everyone's rolls and actions</span>`}</div>
       <ul class="log feed">${li || `<li class="empty">Nothing yet.</li>`}</ul>`;
 }

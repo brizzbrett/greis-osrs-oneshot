@@ -111,28 +111,48 @@ export const initBonus = () => agilityBonus() + (isCls("ranger") ? 3 : 0);
 export function attackOpts(style) {
   const hitBonus = [], extra = [];
   let adv = !!ui.adv;
+  // An ally's Drums of War: advantage on the hit and on damage
+  const dmgAdv = !!ui.drums;
+  if (dmgAdv) adv = true;
   if (isCls("ranger") && ui.far && style === "ranged") hitBonus.push({ label: "Precision", v: 5 });
   if (state.innAdv) adv = true;
   if (isCls("ranger") && ui.beast) adv = true;
   const tgt = targetEnemy();
   if (isCls("warrior") && (ui.bloodied || (tgt && tgt.bloodied)) && style === "melee") extra.push({ label: "Bandos", dice: "1d6" });
-  return { hitBonus, extra, adv };
+  return { hitBonus, extra, adv, dmgAdv };
 }
 
+// One attack roll. With advantage the d20 is rolled twice and the higher counts. With damage advantage
+// (Drums of War) the whole attack is rolled twice, and `rolls` holds a log line for each roll,
+// marking the to-hit and damage that count.
 export function rollAttack(o) {
   const hm = hitMod(o.style), dm = dmgMod(o.style) + (o.dmgBonus || 0), pen = d20Pen();
   const hb = (o.hitBonus || []).reduce((a, b) => a + b.v, 0);
-  const a = d(20), b = o.adv ? d(20) : null;
-  const nat = o.adv ? Math.max(a, b) : a;
-  const hit = nat + hm + hb - pen;
+  const adv = o.adv || o.dmgAdv;
+  const a = d(20), b = adv ? d(20) : null;
+  const nat = adv ? Math.max(a, b) : a;
+  const hitOf = n => n + hm + hb - pen;
+  const hit = hitOf(nat);
   const crit = nat === 20;
-  const r = rollDice(o.dice, crit);
-  let dmg = r.total + dm;
-  const parts = [`${crit ? r.expr + ": " : ""}${r.rolls.join("+")}${r.flat ? fmt(r.flat) : ""}`];
-  for (const x of o.extra || []) { const e = rollDice(x.dice, crit); dmg += e.total; parts.push(`${e.total} ${x.label}`); }
-  const natNote = crit ? " (nat 20! damage dice doubled)" : nat === 1 ? " (nat 1)" : "";
-  const hitTxt = `to hit ${hit}${natNote} [d20 ${o.adv ? `adv ${a}/${b}` : a}${fmt(hm)}${hb ? " " + fmt(hb) : ""}${pen ? ` −${pen} exh` : ""}]`;
-  const dmgTxt = `damage ${dmg} [${parts.join(" + ")}${dm ? " " + fmt(dm) : ""}]`;
-  return { hit, dmg, nat, text: `${hitTxt}, ${dmgTxt}` };
+  const mods = `${fmt(hm)}${hb ? " " + fmt(hb) : ""}${pen ? ` −${pen} exh` : ""}`;
+  const natNote = n => (n === 20 ? " (nat 20! damage dice doubled)" : n === 1 ? " (nat 1)" : "");
+  // All the damage dice, extras included
+  const rollDmg = () => {
+    const r = rollDice(o.dice, crit);
+    let total = r.total;
+    const parts = [`${crit ? r.expr + ": " : ""}${r.rolls.join("+")}${r.flat ? fmt(r.flat) : ""}`];
+    for (const x of o.extra || []) { const e = rollDice(x.dice, crit); total += e.total; parts.push(`${e.total} ${x.label}`); }
+    return { total: total + dm, txt: `${parts.join(" + ")}${dm ? " " + fmt(dm) : ""}` };
+  };
+  const d1 = rollDmg();
+  if (o.dmgAdv) {
+    const d2 = rollDmg();
+    const hitKept = a >= b ? 1 : 2, dmgKept = d1.total >= d2.total ? 1 : 2;
+    const dmg = dmgKept === 1 ? d1.total : d2.total;
+    const line = (i, n, r) => `ADVANTAGE roll ${i} of 2: to hit ${hitOf(n)}${hitKept === i ? " ✓" : ""}${natNote(n)} [d20 ${n}${mods}], damage ${r.total}${dmgKept === i ? " ✓" : ""} [${r.txt}]`;
+    return { hit, dmg, nat, adv: true, rolls: [line(1, a, d1), line(2, b, d2)], text: `to hit ${hit}, damage ${dmg} (ADVANTAGE, best of 2 rolls)` };
+  }
+  const hitTxt = `to hit ${hit}${natNote(nat)} [${adv ? `ADVANTAGE d20 ${a} / ${b}, kept ${nat} ` : `d20 ${a}`}${mods}]`;
+  return { hit, dmg: d1.total, nat, adv, rolls: null, text: `${hitTxt}, damage ${d1.total} [${d1.txt}]` };
 }
 export const hasBedroll = () => state.items.some(it => /bedroll/i.test(it.name) && (it.qty | 0) > 0);

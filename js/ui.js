@@ -29,3 +29,6 @@ export function panel(key, head, body, cls) {
 }
 // The panel's heading, as a button that folds and opens it
 export const foldTitle = (key, title) => `<h2 id="h-${key}"><button type="button" class="fold" id="b-fold-${key.replace(/[^a-z0-9]/gi, "")}" data-act="fold" data-arg="${key}" aria-expanded="${!isFolded(key)}" aria-controls="p-${key}">${title}</button></h2>`;
+
+// Log text, with ADVANTAGE shown as a badge so advantage rolls stand out
+export const logText = m => esc(m).replace(/\bADVANTAGE\b/g, `<span class="adv-tag">Advantage</span>`);
