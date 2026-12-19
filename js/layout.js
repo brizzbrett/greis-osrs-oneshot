@@ -19,7 +19,7 @@ export const LAYOUTS = {
 export const NARROW = "(max-width: 900px)";
 
 // The DM screen's foldable panels
-export const DM_PANELS = ["enemies", "dmdice", "best", "dm-spells", "dm-prayers"];
+export const DM_PANELS = ["enemies", "best", "dm-spells", "dm-prayers"];
 
 // [{ key, col }] for the current class, most important first
 export function sheetLayout() {

@@ -82,13 +82,20 @@ function renderEnemiesDM() {
     `);
 }
 
+// The DM's dice tray: opens under the top bar like the players' one, plus a secret roll
 function renderDmDice() {
-  const dice = [4, 6, 8, 10, 12, 20, 100].map(s => btn("dm-dice", s, "d" + s, "tiny")).join("");
+  const dice = [4, 6, 8, 10, 12, 20, 100].map(n => btn("dm-dice", n, "d" + n, "tiny")).join("");
   const r = ui.dmLast;
-  return panel("dmdice", `${foldTitle("dmdice", `DM dice`)}<span class="sub dice"><input id="u-dmN" type="number" min="1" max="20" data-ui="dmN" value="${ui.dmN}" aria-label="Number of dice"> dice, mod <input id="u-dmMod" type="number" data-ui="dmMod" value="${ui.dmMod}" aria-label="Modifier"></span>`, `
-      <div class="dice">${dice}${chip("dmSecret", "Secret roll")}</div>
-      <div class="roll-out" aria-live="polite">${r ? `${esc(r.label)}: ${esc(r.detail)}<b>${r.total}</b>` : `<span class="muted small" style="font-family:var(--f-body)">Public rolls go to the table feed. Secret rolls only you see.</span>`}</div>
-    `);
+  return `<div class="dice-tray" id="dice-tray" role="group" aria-label="DM dice">
+      <span class="dice-set">
+        <input id="u-dmN" type="number" min="1" max="20" data-ui="dmN" value="${ui.dmN}" aria-label="Number of dice">
+        <span class="small muted">dice, mod</span>
+        <input id="u-dmMod" type="number" data-ui="dmMod" value="${ui.dmMod}" aria-label="Modifier">
+        ${chip("dmSecret", "Secret")}
+      </span>
+      <span class="dice">${dice}</span>
+      <span class="roll-out" aria-live="polite">${r ? `${esc(r.label)}: ${esc(r.detail)}<b>${r.total}</b>` : `<span class="muted small" style="font-family:var(--f-body)">Public rolls go to the table feed. Secret rolls only you see.</span>`}</span>
+    </div>`;
 }
 
 function renderBestiary() {
@@ -174,18 +181,20 @@ function renderDmPrayers() {
     `);
 }
 
-// The DM's top bar: the round and turn buttons, the invite link, and a More menu for the rest
+// The DM's top bar: the round and turn buttons, dice, the invite link, and a More menu for the rest
 function renderDmBar() {
   const m = net.meta || {};
   return `<header class="bar"><div class="bar-inner play dm">
         <div class="who"><h1>DM screen</h1><span class="tag">Room <span class="num">${esc(net.code)}</span></span></div>
         <div class="turn"><span class="label">Round</span><span class="turn-count">${m.round || 1}</span>${btn("dm-prev", null, "Undo turn", "", !turnOrder().length || ((m.round || 1) <= 1 && !(m.turn | 0)), ` title="Move the turn back one step"`)}${btn("dm-next", null, "Next turn", "primary", !turnOrder().length)}</div>
         <div class="actions">
+          ${btn("dice-tray", null, "Dice", ui.diceOpen ? "primary" : "", false, ` aria-expanded="${ui.diceOpen}" aria-controls="dice-tray"`)}
           ${btn("copy-link", null, "Invite", "", false, ` title="Copy the invite link for room ${esc(net.code)}"`)}
           ${btn("more", null, "More", ui.menuOpen ? "primary" : "", false, ` aria-expanded="${ui.menuOpen}" aria-controls="more-menu" aria-haspopup="true"`)}
           <span class="status" id="status" data-s="saved" title="Players join with ${esc(net.code)}">Players join with ${esc(net.code)}</span>
         </div>
         ${ui.menuOpen ? renderDmMenu() : ""}
+        ${ui.diceOpen ? renderDmDice() : ""}
       </div></header>`;
 }
 
@@ -208,7 +217,7 @@ export function renderDM() {
       <main class="wrap">
         <div class="grid">
           <div class="col"><section class="panel">${renderOrderBlock(true)}</section>${renderEnemiesDM()}<section class="panel">${renderPartyBlock()}</section></div>
-          <div class="col">${renderDmDice()}${renderBestiary()}<section class="panel">${renderFeedBlock(true)}</section></div>
+          <div class="col">${renderBestiary()}<section class="panel">${renderFeedBlock(true)}</section></div>
         </div>
         <div class="grid">
           <div class="col">${renderDmSpellbook()}</div>

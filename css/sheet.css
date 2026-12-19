@@ -270,7 +270,7 @@
   border: 1px solid var(--line); background: var(--panel); border-radius: 12px; padding: 8px 12px;
 }
 .dice-set { display: flex; align-items: center; gap: 6px; }
-.dice-set input { width: 3.6em; }
+.dice-set input[type="number"] { width: 3.6em; }
 .dice-tray .roll-out { flex: 1 1 14em; font-size: 0.95rem; line-height: 1.2; }
 .dice-tray .roll-out b { font-size: 1.35rem; }
 /* On phones the top bar is already tall, so the tray docks to the bottom of the screen, in thumb reach */

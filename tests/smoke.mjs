@@ -137,6 +137,12 @@ for (const [cls, width] of [["warrior", 1280], ["ranger", 1280], ["wizard", 1280
   check(!!(await dm.$("#more-menu #b-new-code.danger")), "New room code asks for a second click and keeps the menu open");
   await dm.keyboard.press("Escape"); await dm.waitForTimeout(100);
   check(!(await dm.$("#more-menu")), "Escape closes the DM's More menu");
+  check(!(await dm.$(".panel #u-dmN")), "the DM dice aren't a panel any more");
+  if (!(await dm.$("#dice-tray"))) await click(dm, "#b-dice-tray");
+  await fill(dm, "#u-dmN", 2); await click(dm, "#b-dm-dice-6");
+  check(/2d6/.test(await dm.textContent("#dice-tray .roll-out")), "Dice in the DM bar opens a tray that rolls 2d6");
+  await click(dm, "#u-dmSecret"); await click(dm, "#b-dm-dice-20");
+  check(/Secret 2d20/.test(await dm.textContent("#dice-tray .roll-out")), "a secret roll from the tray");
   await click(dm, "#b-more"); await click(dm, "#more-menu #b-panels-fold");
   check(!(await dm.$("#more-menu")) && (await dm.$$eval(".fold", f => f.every(b => b.getAttribute("aria-expanded") === "false"))), "Fold all folds the DM panels and closes the menu");
   await dm.setViewportSize({ width: 390, height: 800 }); await dm.waitForTimeout(200);
