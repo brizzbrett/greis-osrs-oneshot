@@ -1,5 +1,5 @@
 // Live sessions for the sheet: a thin layer over Firebase Realtime Database.
-// The sheet (index.html) works on its own; this file only adds rooms when it loads.
+// The sheet works on its own; main.js loads this file to add rooms, and the sheet carries on if it can't.
 // Data lives under rooms/<code>/: meta (DM, turn order), players/<uid> (sheet summaries),
 // log (shared feed), enemies (public enemy info), dm (DM-only: enemy HP/AC, secret rolls),
 // buffs/<target uid>/<priest uid> (prayers a priest has put on an ally).
