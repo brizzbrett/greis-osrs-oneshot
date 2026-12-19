@@ -5,7 +5,7 @@ import { ui } from "../state.js";
 import { themePicker } from "../theme.js";
 import { net, turnOrder } from "../session.js";
 import { STAT_KEYS, acLabel, actionDetails, activePrayers, bestiary, dmgLabel, monsterDrain, monsterFx, monsterPp, monsterPrayers, monsterSpells, praOf, statsLine } from "../bestiary.js";
-import { btn, chip } from "../ui.js";
+import { btn, chip, foldTitle, panel } from "../ui.js";
 import { mbar, renderFeedBlock, renderOrderBlock, renderPartyBlock } from "./table.js";
 
 // DM editor for one enemy's attacks and abilities: every number and die can change, and actions can be added or removed
@@ -68,8 +68,7 @@ function renderEnemiesDM() {
         <div class="actions">${pv.atk !== null && pv.atk !== undefined && !en.down && ui.enEdit !== id ? btn("en-atk", id, `Attack ${fmt(pv.atk)}${pv.dmg ? " · " + esc(pv.dmg) : ""}`, "tiny primary") : ""}${ui.enEdit === id ? "" : btn("en-edit", id, "Edit", "tiny")}${btn("en-dmg", id, "Damage", "tiny")}${btn("en-heal", id, "Heal", "tiny")}${btn("en-bloody", id, en.bloodied ? "Not bloodied" : "Mark bloodied", "tiny")}${btn("en-init", id, "Roll initiative", "tiny")}${inO.has(id) ? "" : btn("ord-add", "e:" + id, "Add to turn order", "tiny")}${btn("en-del", id, "Remove", "tiny danger")}</div>
       </div>`;
   }).join("");
-  return `<section class="panel" aria-labelledby="h-enemies">
-      <div class="panel-head"><h2 id="h-enemies">Enemies in this fight</h2><span class="sub">Players see names, bloodied and down, never HP or AC</span></div>
+  return panel("enemies", `${foldTitle("enemies", `Enemies in this fight`)}<span class="sub">Players see names, bloodied and down, never HP or AC</span>`, `
       <div class="wear-row"><label class="small" for="u-eAmt">Amount</label><input id="u-eAmt" type="number" min="0" data-ui="eAmt" value="${ui.eAmt}"><span class="small muted">for Damage and Heal</span></div>
       <div class="party">${rows || `<p class="empty">No enemies yet.</p>`}</div>
       <div class="custom-armour">
@@ -80,17 +79,16 @@ function renderEnemiesDM() {
         × <input id="u-enCount" type="number" min="1" max="12" data-ui="enCount" value="${ui.enCount}" aria-label="How many">
         ${btn("en-add", null, "Add", "tiny primary")}
       </div>
-    </section>`;
+    `);
 }
 
 function renderDmDice() {
   const dice = [4, 6, 8, 10, 12, 20, 100].map(s => btn("dm-dice", s, "d" + s, "tiny")).join("");
   const r = ui.dmLast;
-  return `<section class="panel" aria-labelledby="h-dmdice">
-      <div class="panel-head"><h2 id="h-dmdice">DM dice</h2><span class="sub dice"><input id="u-dmN" type="number" min="1" max="20" data-ui="dmN" value="${ui.dmN}" aria-label="Number of dice"> dice, mod <input id="u-dmMod" type="number" data-ui="dmMod" value="${ui.dmMod}" aria-label="Modifier"></span></div>
+  return panel("dmdice", `${foldTitle("dmdice", `DM dice`)}<span class="sub dice"><input id="u-dmN" type="number" min="1" max="20" data-ui="dmN" value="${ui.dmN}" aria-label="Number of dice"> dice, mod <input id="u-dmMod" type="number" data-ui="dmMod" value="${ui.dmMod}" aria-label="Modifier"></span>`, `
       <div class="dice">${dice}${chip("dmSecret", "Secret roll")}</div>
       <div class="roll-out" aria-live="polite">${r ? `${esc(r.label)}: ${esc(r.detail)}<b>${r.total}</b>` : `<span class="muted small" style="font-family:var(--f-body)">Public rolls go to the table feed. Secret rolls only you see.</span>`}</div>
-    </section>`;
+    `);
 }
 
 function renderBestiary() {
@@ -141,8 +139,7 @@ function renderBestiary() {
         <div class="row">${btn("best-add", null, "Save to bestiary", "primary tiny")}<span class="small muted">To give it more attacks, saves or a multiattack, save it and then click Edit on its card.</span></div>
       </div>`;
   }
-  return `<section class="panel" aria-labelledby="h-best">
-      <div class="panel-head"><h2 id="h-best">Bestiary</h2><span class="sub">${bestiary.length} prepared · saved on this device · none join the fight until you add them</span></div>
+  return panel("best", `${foldTitle("best", `Bestiary`)}<span class="sub">${bestiary.length} prepared · saved on this device · none join the fight until you add them</span>`, `
       <div class="actions">
         ${btn("best-tool", "import", "Import a list", ui.bestTool === "import" ? "tiny primary" : "tiny")}
         ${btn("best-tool", "add", "Add one", ui.bestTool === "add" ? "tiny primary" : "tiny")}
@@ -158,25 +155,23 @@ function renderBestiary() {
         <label class="small" for="u-bQty">Add</label><input id="u-bQty" type="number" min="1" max="12" data-ui="bQty" value="${n}"><span class="small muted">at a time</span>
       </div>` : ""}
       <div class="party best-list" id="best-list" tabindex="0" aria-label="Prepared enemies">${rows || `<p class="empty">${bestiary.length ? "No matches." : "Nothing prepared yet. Import a list or add enemies one at a time."}</p>`}</div>
-    </section>`;
+    `);
 }
 
 const runeText = r => Object.entries(r || {}).map(([k, n]) => `${n > 1 ? n + " " : ""}${RUNE_NAME[k] || k}`).join(" + ");
 function renderDmSpellbook() {
   const rows = SPELLS.map(s => `<li><span class="rlvl">${s.l}</span><div><b>${esc(s.n)}</b>${s.d ? ` <span class="num">${s.d}</span> + magic bonus` : ""} <span class="muted small">· ${s.k === "Action" ? "action" : "bonus action"}</span>
         <div class="small">${esc(s.fx)}</div><div class="small muted">Runes: ${esc(runeText(s.r))}</div></div></li>`).join("");
-  return `<section class="panel" aria-labelledby="h-dm-spells">
-      <div class="panel-head"><h2 id="h-dm-spells">Spellbook</h2><span class="sub">${SPELLS.length} spells · magic bonus is +1 per 10 Magic</span></div>
+  return panel("dm-spells", `${foldTitle("dm-spells", `Spellbook`)}<span class="sub">${SPELLS.length} spells · magic bonus is +1 per 10 Magic</span>`, `
       <ul class="ref-list" id="dm-spells" tabindex="0" aria-label="All spells by level">${rows}</ul>
-    </section>`;
+    `);
 }
 function renderDmPrayers() {
   const rows = PRAYERS.map(p => `<li><span class="rlvl">${p.l}</span><div><b>${esc(p.n)}</b> <span class="muted small">· drains <span class="num">${p.pp}</span> pp per turn</span>
         <div class="small">${esc(p.fx)}</div></div></li>`).join("");
-  return `<section class="panel" aria-labelledby="h-dm-prayers">
-      <div class="panel-head"><h2 id="h-dm-prayers">Prayers</h2><span class="sub">Activating is a bonus action, up to 3 at once · priests pay half on themselves, 75% on allies</span></div>
+  return panel("dm-prayers", `${foldTitle("dm-prayers", `Prayers`)}<span class="sub">Activating is a bonus action, up to 3 at once · priests pay half on themselves, 75% on allies</span>`, `
       <ul class="ref-list" id="dm-prayers" tabindex="0" aria-label="All prayers by level">${rows}</ul>
-    </section>`;
+    `);
 }
 
 export function renderDM() {

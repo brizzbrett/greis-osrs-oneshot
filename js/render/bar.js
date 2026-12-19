@@ -68,6 +68,7 @@ function renderMoreMenu() {
         ${btn("rules", null, "Rulebook")}
         ${net.api && !inRoom() ? btn("session", null, "Play together") : ""}
       </div>
+      <div class="more-panels"><span class="small muted">Panels</span>${btn("panels-fold", null, "Fold all", "tiny")}${btn("panels-open", null, "Open all", "tiny")}${btn("panels-reset", null, "Reset", "tiny", false, ` title="Fold and open panels as they start for your class"`)}</div>
       <div class="more-theme">${themePicker()}</div>
       <p class="small muted more-status">${esc(status.text)}</p>
     </div>`;

@@ -62,6 +62,8 @@ h2 { font-size: 1.3rem; }
 }
 .more-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .more-theme { display: flex; flex-wrap: wrap; gap: 6px; }
+.more-panels { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.more-panels .small { margin-right: auto; }
 .more-theme select { flex: 1 1 auto; }
 .more-status { margin: 0; }
 @media (max-width: 600px) {

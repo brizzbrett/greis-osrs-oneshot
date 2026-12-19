@@ -4,7 +4,7 @@ import { ARMOUR, ITEM_CAT, ITEM_LIST, KIND, PRAYERS, PRAYER_BY, RUNES, RUNE_NAME
 import { state, ui } from "../state.js";
 import { buffPrayers, inRoom, net, targetEnemy } from "../session.js";
 import { STYLE, acTotal, armourSum, arrowItems, attackOpts, avarice, cdef, currentArrows, d20Pen, dmgMod, drainPerTurn, eff, effSum, fxSum, gearLvl, hitNet, hpMax, initBonus, isCls, isFree, itemInfo, mod, ppLess, ppMax, prayerBits, prayerCost, prayerSum, runeList, runesOf, slotsUsed, speed, speedWhy, spellCheck, staffSpellBonus, wearing, wielded } from "../derived.js";
-import { btn, chip, runeDot } from "../ui.js";
+import { btn, chip, foldTitle, panel, runeDot } from "../ui.js";
 
 function orb(key, title, color, cur, max, ctrlHtml, note) {
   const pct = max > 0 ? clamp(cur / max, 0, 1) : 0;
@@ -102,8 +102,7 @@ export function renderWeapon() {
   const canAttack = !!w && (!bow || !!arrows);
   const canSpec = !!sp && state.spec >= (sp.cost || 0) && (!bow || (!!arrows && arrows.qty >= hits));
   const arrowOpts = arrowItems().map(it => `<option value="${esc(it.name)}"${arrows && it.name === arrows.name ? " selected" : ""}>${esc(it.name)} (${it.qty})</option>`).join("");
-  return `<section class="panel" aria-labelledby="h-weapon">
-      <div class="panel-head"><h2 id="h-weapon">Weapon</h2><span class="sub">Swapping weapons is a bonus action</span></div>
+  return panel("weapon", `${foldTitle("weapon", `Weapon`)}<span class="sub">Swapping weapons is a bonus action</span>`, `
       <div class="weapon">
         <div class="weapon-top">
           <div>
@@ -127,7 +126,7 @@ export function renderWeapon() {
         ${sp ? `<p class="small muted" style="margin:0"><b>${sp.n}:</b> ${sp.desc}. ${sp.kind === "attack" ? "Takes your action." : "Bonus action."}</p>` : ""}
         <p class="small muted" style="margin:0">${isCls("ranger") ? "Advantage and Target is a beast also apply to spells. Precision is for ranged weapons only." : "Advantage also applies to spells."}</p>
       </div>
-    </section>`;
+    `);
 }
 
 export function renderAbilities() {
@@ -152,17 +151,25 @@ export function renderAbilities() {
   if (wearing("Holy book")) {
     rows.push(row("Holy book", "Fully restore your prayer points once a day.", btn("holybook", null, state.daily.holybook ? "Used today" : "Restore prayer", "tiny", !!state.daily.holybook)));
   }
-  return `<section class="panel" aria-labelledby="h-abil">
-      <div class="panel-head"><h2 id="h-abil">${cdef().name} abilities</h2><span class="init-row">${btn("initiative", null, `Roll initiative (${fmt(initBonus())})`, "tiny")}<input id="u-initIn" type="text" inputmode="numeric" data-ui="initIn" value="${esc(ui.initIn || "")}" placeholder="or type" aria-label="Initiative you rolled yourself, bonus included" style="width:4.5em">${btn("init-set", null, "Set", "tiny")}</span></div>
+  return panel("abil", `${foldTitle("abil", `${cdef().name} abilities`)}<span class="init-row">${btn("initiative", null, `Roll initiative (${fmt(initBonus())})`, "tiny")}<input id="u-initIn" type="text" inputmode="numeric" data-ui="initIn" value="${esc(ui.initIn || "")}" placeholder="or type" aria-label="Initiative you rolled yourself, bonus included" style="width:4.5em">${btn("init-set", null, "Set", "tiny")}</span>`, `
       <div class="weapon">${rows.join("")}</div>
-    </section>`;
+    `);
+}
+
+// Beyond the next one you'll unlock, locked spells and prayers stay out of the way until asked for
+function moreLocked(kind, n, noun) {
+  if (n < 1) return "";
+  const open = kind === "spells" ? ui.moreSpells : ui.morePrayers;
+  return `<div>${btn("more-locked", kind, open ? `Hide ${n} locked ${noun}s` : `Show ${n} more locked ${noun}${n > 1 ? "s" : ""}`, "tiny", false, ` aria-expanded="${open}"`)}</div>`;
 }
 
 function renderSpells() {
   const base = state.stats.magic.base | 0;
+  let locked = 0;
   const rows = SPELLS.map((sp, i) => {
     const c = spellCheck(sp);
     if (ui.filter === "castable" && !c.ok) return "";
+    if (!c.levelOk && ++locked > 1 && !ui.moreSpells) return "";
     const costs = Object.entries(sp.r).map(([r, q]) => {
       if (isFree(r)) return `<span class="rc free" title="Covered by your staff">${runeDot(r)}${q} ${RUNE_NAME[r]} · staff</span>`;
       const isShort = c.short.includes(r);
@@ -181,25 +188,27 @@ function renderSpells() {
       </div>`;
   }).join("");
   const castable = SPELLS.filter(sp => spellCheck(sp).ok).length;
-  return `<section class="panel" aria-labelledby="h-spells">
-      <div class="panel-head">
-        <div><h2 id="h-spells">Spellbook</h2><div class="sub">Magic ${eff("magic")} · to hit ${fmt(hitNet("magic"))}${d20Pen() ? ` (incl. −${d20Pen()} exhaustion)` : ""}, damage ${fmt(dmgMod("magic"))} · ${castable} of ${SPELLS.length} castable now</div></div>
+  return panel("spells", `
+        <div>${foldTitle("spells", `Spellbook`)}<div class="sub">Magic ${eff("magic")} · to hit ${fmt(hitNet("magic"))}${d20Pen() ? ` (incl. −${d20Pen()} exhaustion)` : ""}, damage ${fmt(dmgMod("magic"))} · ${castable} of ${SPELLS.length} castable now</div></div>
         <div class="seg" role="group" aria-label="Filter spells">
           <button type="button" id="b-filter-all" data-act="filter" data-arg="all" aria-pressed="${ui.filter === "all"}">All</button>
           <button type="button" id="b-filter-castable" data-act="filter" data-arg="castable" aria-pressed="${ui.filter === "castable"}">Castable</button>
         </div>
-      </div>
+      `, `
       <div class="spells">${rows || `<p class="empty">Nothing castable right now. Check your runes${isCls("wizard") ? " and staff" : ""}.</p>`}</div>
+      ${moreLocked("spells", locked - 1, "spell")}
       <p class="small muted" style="margin:0">Damage spells take your action and roll to hit and damage. Every non-damaging spell is a bonus action.</p>
-    </section>`;
+    `);
 }
 
 function renderPrayers() {
   const lvl = eff("prayer");
   const priest = isCls("priest");
+  let lockedCount = 0;
   const items = PRAYERS.map((p, i) => {
     const on = state.prayersOn.includes(p.n);
     const locked = lvl < p.l;
+    if (locked && !on && ++lockedCount > 1 && !ui.morePrayers) return "";
     return `<button type="button" id="b-pray-${i}" class="pr" data-act="pray" data-arg="${i}" aria-pressed="${on}"${locked && !on ? " disabled" : ""}>
         <span class="pr-dot" aria-hidden="true"></span>
         <span class="pr-name"><span>${esc(p.n)}</span><span class="num">${locked ? "Lvl " + p.l : prayerCost(p, false) + " pp"}</span></span>
@@ -226,15 +235,15 @@ function renderPrayers() {
   }
   const drain = drainPerTurn();
   const less = ppLess();
-  return `<section class="panel" aria-labelledby="h-prayers">
-      <div class="panel-head">
-        <div><h2 id="h-prayers">Prayers</h2><div class="sub">Prayer ${lvl} · turning on up to 3 is one bonus action, turning off is free${less ? ` · Holy symbol: −${less} per prayer` : ""}${priest ? " · costs halved (Saradomin's Favoured)" : ""}</div></div>
+  return panel("prayers", `
+        <div>${foldTitle("prayers", `Prayers`)}<div class="sub">Prayer ${lvl} · turning on up to 3 is one bonus action, turning off is free${less ? ` · Holy symbol: −${less} per prayer` : ""}${priest ? " · costs halved (Saradomin's Favoured)" : ""}</div></div>
         <div class="small">Drain <span class="drain">${drain}</span>/turn ${state.prayersOn.length || state.allyPrayers.length ? btn("pray-off", null, "All off", "tiny") : ""}</div>
-      </div>
+      `, `
       <div class="prayers">${items}</div>
+      ${moreLocked("prayers", lockedCount - 1, "prayer")}
       ${ally}
       ${buffPrayers().length ? `<div class="label">From allies</div><div class="ally-list">${buffPrayers().map(x => `<div class="effect"><b>${esc(x.n)}</b><span>from ${esc(x.from)}</span><span class="turns">${esc((PRAYER_BY[x.n] || {}).fx || "")}</span></div>`).join("")}</div>` : ""}
-    </section>`;
+    `);
 }
 
 export function renderArmour() {
@@ -253,8 +262,7 @@ export function renderArmour() {
   const mine = cdef().name;
   const groups = [mine, "General"].concat(["Warrior", "Ranger", "Wizard", "Priest"].filter(c => c !== mine)).map(c => `<optgroup label="${c}">${ARMOUR.filter(a => a.c === c && !state.worn.some(w => w.n === a.n))
     .map(a => `<option value="${esc(a.n)}"${ui.wearPick === a.n ? " selected" : ""}>${esc(a.n)}${a.melee || a.ranged || a.magic ? ` (${a.melee}/${a.ranged}/${a.magic})` : ""}</option>`).join("")}</optgroup>`).join("");
-  return `<section class="panel" aria-labelledby="h-armour">
-      <div class="panel-head"><h2 id="h-armour">Armour</h2><span class="sub">From gear: <span class="num">${armourSum("melee")} / ${armourSum("ranged")} / ${armourSum("magic")}</span> melee / ranged / magic</span></div>
+  return panel("armour", `${foldTitle("armour", `Armour`)}<span class="sub">From gear: <span class="num">${armourSum("melee")} / ${armourSum("ranged")} / ${armourSum("magic")}</span> melee / ranged / magic</span>`, `
       <div class="items">${rows || `<p class="empty">You're not wearing anything.</p>`}</div>
       <div class="wear-row">
         <select id="u-wearPick" data-ui="wearPick" class="btn tiny" aria-label="Armour to wear"><option value="">Choose armour to wear…</option>${groups}</select>
@@ -268,7 +276,7 @@ export function renderArmour() {
         ${btn("wear-custom", null, "Wear", "tiny")}
       </div>
       <p class="small muted" style="margin:0">${esc(cdef().prof)}. Swapping one piece is a bonus action, two is a bonus action and an action.</p>
-    </section>`;
+    `);
 }
 
 export function renderRunes() {
@@ -281,10 +289,9 @@ export function renderRunes() {
         ${btn("rune", k + "-inc", "+", "icon tiny", false, ` aria-label="Add one ${n} rune"`)}
       </div>`;
   }).join("");
-  return `<section class="panel" aria-labelledby="h-runes">
-      <div class="panel-head"><h2 id="h-runes">Rune pouch</h2><span class="sub">Each rune type takes 1 inventory slot</span></div>
+  return panel("runes", `${foldTitle("runes", `Rune pouch`)}<span class="sub">Each rune type takes 1 inventory slot</span>`, `
       <div class="runes">${cells}</div>
-    </section>`;
+    `);
 }
 
 export function renderStats() {
@@ -306,8 +313,7 @@ export function renderStats() {
         ${btn("effect-remove", i, "×", "icon tiny danger", false, ` aria-label="End ${esc(e.label)}"`)}
       </div>`).join("");
   const statOpts = STATS.map(([k, n]) => `<option value="${k}"${ui.effStat === k ? " selected" : ""}>${n}</option>`).join("");
-  return `<section class="panel" aria-labelledby="h-stats">
-      <div class="panel-head"><h2 id="h-stats">Stats</h2><span class="sub">Mod = +1 per 10 levels</span></div>
+  return panel("stats", `${foldTitle("stats", `Stats`)}<span class="sub">Mod = +1 per 10 levels</span>`, `
       <div class="table-wrap"><table class="stats">
         <thead><tr><th>Skill</th><th>Base</th><th style="text-align:right">Gear</th><th style="text-align:right">Effects</th><th style="text-align:right">Now</th><th style="text-align:right">Mod</th></tr></thead>
         <tbody>${rows}</tbody>
@@ -320,7 +326,7 @@ export function renderStats() {
         for <input id="u-effTurns" type="number" min="0" data-ui="effTurns" value="${ui.effTurns}" aria-label="Effect turns"> turns
         ${btn("effect-add", null, "Add effect", "tiny")}
       </div>
-    </section>`;
+    `);
 }
 
 export function renderItems() {
@@ -350,8 +356,7 @@ export function renderItems() {
   }).join("");
   const slots = slotsUsed();
   const dl = ITEM_LIST.map(i => i.n).concat(WEAPONS.map(w => w.n)).map(n => `<option value="${esc(n)}"></option>`).join("");
-  return `<section class="panel" aria-labelledby="h-items">
-      <div class="panel-head"><h2 id="h-items">Pack</h2><span class="sub"><span class="num" style="color:${slots > 28 ? "var(--bad)" : "var(--ink)"}">${slots}</span>/28 slots · eat up to 2 per turn (${state.ate}/2)</span></div>
+  return panel("items", `${foldTitle("items", `Pack`)}<span class="sub"><span class="num" style="color:${slots > 28 ? "var(--bad)" : "var(--ink)"}">${slots}</span>/28 slots · eat up to 2 per turn (${state.ate}/2)</span>`, `
       <div class="gp"><span class="label">Coins</span><input id="f-gp" type="number" min="0" data-field="gp" value="${state.gp}" aria-label="Gold pieces"><span class="num muted">gp</span></div>
       <div class="items">${rows || `<p class="empty">Your pack is empty.</p>`}</div>
       <div class="add-row">
@@ -360,7 +365,7 @@ export function renderItems() {
         ${btn("item-add", null, "Add", "tiny")}
       </div>
       <p class="small muted" style="margin:0">Like OSRS: one slot per item, and runes, arrows and coins take one slot per type. A potion is one slot per 2 doses. Worn gear and your wielded weapon don't count.</p>
-    </section>`;
+    `);
 }
 
 export function renderShop() {
@@ -375,8 +380,7 @@ export function renderShop() {
         ${btn("buy", i, q > 1 ? `Buy ${q} (${cost})` : "Buy", "tiny", state.gp < cost)}
       </div>`;
   }).join("");
-  return `<section class="panel" aria-labelledby="h-shop">
-      <div class="panel-head"><h2 id="h-shop">Shops</h2><span class="sub">You have <span class="num">${state.gp}</span>gp</span></div>
+  return panel("shop", `${foldTitle("shop", `Shops`)}<span class="sub">You have <span class="num">${state.gp}</span>gp</span>`, `
       <div class="wear-row">
         <select id="u-shop" data-ui="shop" class="btn tiny" aria-label="Shop">${opts}</select>
         <label class="small" for="u-buyQty">Qty</label>
@@ -384,7 +388,7 @@ export function renderShop() {
       </div>
       <div>${rows}</div>
       <p class="small muted" style="margin:0">Buying takes the coins and adds runes to your pouch or items to your pack.</p>
-    </section>`;
+    `);
 }
 
 export function renderSkills() {
@@ -402,14 +406,13 @@ export function renderSkills() {
         ${dsc ? `<div class="item-sub">${esc(dsc)}</div>` : ""}
       </div>`;
   }).join("");
-  return `<section class="panel" aria-labelledby="h-skills">
-      <div class="panel-head"><h2 id="h-skills">Life skills</h2><span class="sub">${left >= 0 ? `<span class="num" style="color:var(--ink)">${left}</span> of 80 starting points left` : `<span class="num" style="color:var(--ink)">${used}</span> points, ${-left} past the starting 80`} · you start with max 30 each, levels from the DM can go higher · +1 per 10 points</span></div>
+  return panel("skills", `${foldTitle("skills", `Life skills`)}<span class="sub">${left >= 0 ? `<span class="num" style="color:var(--ink)">${left}</span> of 80 starting points left` : `<span class="num" style="color:var(--ink)">${used}</span> points, ${-left} past the starting 80`} · you start with max 30 each, levels from the DM can go higher · +1 per 10 points</span>`, `
       <div class="items">${rows || `<p class="empty">No skills listed.</p>`}</div>
       <div class="add-row">
         <input id="u-newSkill" type="text" data-ui="newSkill" value="${esc(ui.newSkill)}" placeholder="Another skill" aria-label="New skill name">
         ${btn("skill-add", null, "Add", "tiny")}
       </div>
-    </section>`;
+    `);
 }
 
 export function renderDice() {
@@ -429,8 +432,7 @@ export function renderDice() {
 export function renderSaves() {
   const statBtns = STATS.map(([k, n]) => btn("save", "s-" + k, `${n}<b>${fmt(mod(k))}</b>`, "tiny save-btn")).join("");
   const skillBtns = state.skills.map((s, i) => btn("save", "k-" + i, `${esc(s.name)}<b>${fmt(Math.floor((s.pts | 0) / 10))}</b>`, "tiny save-btn")).join("");
-  return `<section class="panel" aria-labelledby="h-saves">
-      <div class="panel-head"><h2 id="h-saves">Saves &amp; checks</h2><span class="sub">d20 + 1 per 10 levels${d20Pen() ? `, −${d20Pen()} exhaustion` : ""}</span></div>
+  return panel("saves", `${foldTitle("saves", `Saves &amp; checks`)}<span class="sub">d20 + 1 per 10 levels${d20Pen() ? `, −${d20Pen()} exhaustion` : ""}</span>`, `
       <div class="wear-row">
         <label class="small" for="u-dc">DC</label>
         <input id="u-dc" type="number" min="0" data-ui="dc" value="${ui.dc}" aria-label="Difficulty to beat">
@@ -441,7 +443,7 @@ export function renderSaves() {
       <div class="label">Life skills</div>
       <div class="save-grid">${skillBtns || `<p class="empty">No life skills listed.</p>`}</div>
       <p class="small muted" style="margin:0">Saves work like the enemies' do: a STR 10 save is d20 + your Strength bonus against 10, an AGI save uses your Agility points. Set DC to 0 to just roll.</p>
-    </section>`;
+    `);
 }
 
 export function renderDeath() {
@@ -463,19 +465,22 @@ export function renderDeath() {
 
 export function renderLog() {
   const items = state.log.slice(0, 40).map(e => `<li><span class="t">T${e.t}</span><span>${esc(e.m)}</span></li>`).join("");
-  return `<section class="panel" aria-labelledby="h-log">
-      <div class="panel-head"><h2 id="h-log">Turn log</h2><span class="sub">Useful for playtest feedback</span></div>
+  return panel("log", `${foldTitle("log", `Turn log`)}<span class="sub">Useful for playtest feedback</span>`, `
       <ul class="log">${items || `<li class="empty">Nothing yet.</li>`}</ul>
-    </section>`;
+    `);
 }
 
 export function renderNotes() {
-  return `<section class="panel" aria-labelledby="h-notes">
-      <h2 id="h-notes">Notes</h2>
+  return panel("notes", `${foldTitle("notes", "Notes")}`, `
       <textarea id="f-notes" data-field="notes" aria-label="Notes">${esc(state.notes)}</textarea>
       ${STANDALONE ? `<p class="small muted" style="margin:0">This sheet saves in this browser only. Download a backup to keep it safe or move it to another device.</p>` : ""}
       <div class="foot">${STANDALONE ? btn("backup-save", null, "Download backup", "tiny") + btn("backup-load", null, "Load backup", "tiny") : ""}${btn("reset", null, ui.resetArm ? "Click again to start a new character" : "Start a new character", "tiny danger")}</div>
-    </section>`;
+    `);
 }
 
-export const MAIN = { spells: renderSpells, prayers: renderPrayers };
+// Every foldable sheet panel by key, as js/layout.js names them
+export const PANELS = {
+  weapon: renderWeapon, abil: renderAbilities, spells: renderSpells, prayers: renderPrayers, armour: renderArmour,
+  runes: renderRunes, stats: renderStats, items: renderItems, shop: renderShop, skills: renderSkills,
+  saves: renderSaves, log: renderLog, notes: renderNotes
+};

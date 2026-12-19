@@ -199,25 +199,25 @@ export const CLASSES = {
     worn: ["Iron full helm", "Iron platebody", "Iron platelegs", "Iron kiteshield", "Leather gloves", "Leather boots"],
     weapon: "Steel longsword",
     items: [["Steel mace", 1], ["Trout", 10], ["Steel pickaxe", 1], ["Hammer", 1], ["Bedroll", 1]],
-    runes: {}, gp: 50, prof: "Proficient in medium and heavy armor, martial and simple weapons and shields", order: ["prayers", "spells"] },
+    runes: {}, gp: 50, prof: "Proficient in medium and heavy armor, martial and simple weapons and shields" },
   ranger: { name: "Ranger", blurb: "Shoots from range with a +5 bonus at distance. Tracks and hunts beasts.",
     stats: { hitpoints: 28, attack: 16, strength: 20, defense: 20, ranged: 34, magic: 14, prayer: 20 },
     worn: ["Coif", "Frog-leather tunic", "Frog-leather chaps", "Leather gloves", "Leather boots"],
     weapon: "Willow shortbow",
     items: [["Iron arrows", 30], ["Iron longsword", 1], ["Trout", 10], ["Steel axe", 1], ["Lantern", 1], ["Rope", 1], ["Needle and thread", 1], ["Tinderbox", 1], ["Knife", 1], ["Fishing rod", 1], ["Bedroll", 1]],
-    runes: {}, gp: 20, prof: "Proficient in medium armor, martial and simple weapons and shields", order: ["prayers", "spells"] },
+    runes: {}, gp: 20, prof: "Proficient in medium armor, martial and simple weapons and shields" },
   wizard: { name: "Wizard", blurb: "Fragile but powerful. Runes are your ammo, and a staff makes one kind free.",
     stats: { hitpoints: 20, attack: 10, strength: 5, defense: 10, ranged: 8, magic: 37, prayer: 15 },
     worn: ["Blue wizard hat", "Blue wizard robe top", "Blue wizard skirt", "Leather boots"],
     weapon: "Staff of air",
     items: [["Staff of earth", 1], ["Bread roll", 10], ["Chisel", 1], ["Bedroll", 1]],
-    runes: { air: 10, water: 10, earth: 10, fire: 10, mind: 20, body: 5, nature: 2 }, gp: 75, prof: "Proficient in light armour, simple and magical weapons", order: ["spells", "prayers"] },
+    runes: { air: 10, water: 10, earth: 10, fire: 10, mind: 20, body: 5, nature: 2 }, gp: 75, prof: "Proficient in light armour, simple and magical weapons" },
   priest: { name: "Priest", blurb: "Prayers at half cost, and the only class that can pray for allies.",
     stats: { hitpoints: 23, attack: 20, strength: 23, defense: 25, ranged: 10, magic: 9, prayer: 34 },
     worn: ["Monk robe top", "Monk robe skirt", "Holy symbol", "Holy book", "Leather gloves"],
     weapon: "Steel mace",
     items: [["Bread roll", 10], ["Beer", 1], ["Rope", 1], ["Pestle and mortar", 1], ["Lantern", 1], ["Bedroll", 1]],
-    runes: {}, gp: 100, prof: "Proficient in light/medium armour, simple and martial weapons and shields", order: ["prayers", "spells"] }
+    runes: {}, gp: 100, prof: "Proficient in light/medium armour, simple and martial weapons and shields" }
 };
 export const CLASS_ORDER = ["warrior", "ranger", "wizard", "priest"];
 export const ABILITIES = {

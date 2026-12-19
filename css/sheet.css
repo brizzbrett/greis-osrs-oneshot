@@ -98,6 +98,20 @@
 .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
 .panel-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 12px; }
 .panel-head .sub { font-size: 0.82rem; color: var(--muted); }
+/* Foldable panels: the heading is a button; a folded panel keeps its heading, summary and head controls */
+.panel-body { display: contents; }
+.fold {
+  background: none; border: 0; padding: 0; margin: 0; font: inherit; color: inherit; letter-spacing: inherit; text-align: left;
+  cursor: pointer; display: inline-flex; align-items: center; gap: 0.45em; border-radius: 4px;
+}
+.fold::before {
+  content: ""; flex: none; width: 0.42em; height: 0.42em; margin-inline: 0.1em 0.05em;
+  border: solid var(--muted); border-width: 0 2px 2px 0; transform: translateY(-0.15em) rotate(45deg); transition: transform .15s;
+}
+.folded .fold::before { transform: rotate(-45deg); }
+.fold:hover::before { border-color: var(--robe); }
+.panel.folded { padding-block: 12px; }
+@media (prefers-reduced-motion: reduce) { .fold::before { transition: none; } }
 .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; }
 .seg button { border: 0; background: transparent; padding: 4px 10px; font-size: 0.8rem; }
 .seg button[aria-pressed="true"] { background: var(--robe); color: var(--robe-ink); }

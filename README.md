@@ -11,6 +11,7 @@ A character sheet for Grei's homebrew tabletop one-shot, set in a world inspired
 3. During play, use **End turn** to tick special energy back up, drain active prayers and count down boosts.
 4. **Dice** in the top bar opens a dice tray that stays in view while you scroll, for manual rolls and to see your last attack, spell or initiative roll. On a phone it sits at the bottom of the screen. It remembers whether you left it open.
 5. The top bar keeps only what you need during play: your name, the turn and **End turn**, **Undo**, **Dice** and your room. Short and long rests, Pray at altar, the Rulebook, themes and the save status are under **More**.
+6. Panels fold: click a panel's heading to fold it down to one line (its summary, like your pack slots or gold, stays in view). Each class starts with its most-used panels at the top and the rest folded: a Wizard sees the spellbook and rune pouch first, a Priest their prayers, a Warrior or Ranger their weapon. The spellbook and rune pouch open by themselves once you have runes, and Stats while a boost is running. Whatever you fold or open is remembered for your class, and **More** has **Fold all**, **Open all** and **Reset**. Locked spells and prayers past the next one you'll unlock sit behind a **Show more** button.
 
 The sheet covers:
 
@@ -73,6 +74,7 @@ There's no build step: GitHub Pages serves the files as they are. The page uses 
 | `js/data.js`, `js/data/rulebook.js` | Game data from Grei's PDFs; the rulebook and FAQ text |
 | `js/state.js`, `js/save.js` | The sheet state, undo and the log; saving it |
 | `js/derived.js` | Values worked out from the sheet: max HP, AC, modifiers, rolls |
+| `js/layout.js` | Each class's panel order, which panels start folded, and remembering folds |
 | `js/render/` | Building the page: `page.js` redraws it, the rest build its parts |
 | `js/actions/` | What each button does (`sheet.js` for players, `session.js` for sessions and the DM) |
 | `js/events.js` | Page-wide listeners: clicks on `data-act` buttons, typing, keyboard shortcuts |

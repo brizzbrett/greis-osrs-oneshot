@@ -7,6 +7,7 @@ import { advanceTurn, currentEntry, entryName, hasPrayer, inRoom, isDM, myTurn, 
 import { agilityBonus, attackOpts, avarice, currentArrows, d, d20Pen, drainPerTurn, eff, gearLvl, hasBedroll, hpMax, isCls, isFree, itemInfo, mod, ppMax, prayerCost, rollAttack, rollDice, spellCheck, staffSpellBonus, wielded } from "../derived.js";
 import { toast } from "../ui.js";
 import { render } from "../render/page.js";
+import { isFolded, screenPanels, setAllFolded, setFolded } from "../layout.js";
 
 function endTurn() {
   // In a session you can only end your own turn, and only once per turn
@@ -92,6 +93,11 @@ function wieldByName(name) {
   return name ? `Wielding ${state.weapon}` : "Put weapon away";
 }
 export const sheetHandlers = {
+  "fold": key => { setFolded(key, !isFolded(key)); render(); },
+  "panels-fold": () => { setAllFolded(screenPanels(), true); render(); },
+  "panels-open": () => { setAllFolded(screenPanels(), false); render(); },
+  "more-locked": kind => { if (kind === "spells") ui.moreSpells = !ui.moreSpells; else ui.morePrayers = !ui.morePrayers; render(); },
+  "panels-reset": () => { setAllFolded(screenPanels(), null); render(); toast("Panels back to their defaults"); },
   "choose": arg => {
     if (!CLASSES[arg]) return;
     snapshot();

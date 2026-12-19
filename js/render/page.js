@@ -2,10 +2,10 @@
 import { state } from "../state.js";
 import { applyTheme } from "../theme.js";
 import { inRoom, isDM } from "../session.js";
-import { cdef } from "../derived.js";
 import { renderChooser } from "./chooser.js";
 import { renderBar } from "./bar.js";
-import { MAIN, renderAbilities, renderArmour, renderCombat, renderDeath, renderItems, renderLog, renderNotes, renderRunes, renderSaves, renderShop, renderSkills, renderStats, renderVitals, renderWeapon } from "./panels.js";
+import { PANELS, renderCombat, renderDeath, renderVitals } from "./panels.js";
+import { NARROW, sheetLayout } from "../layout.js";
 import { renderTable } from "./table.js";
 import { renderDM } from "./dm.js";
 
@@ -33,10 +33,7 @@ export function render() {
           ${state.hp <= 0 ? renderDeath() : ""}
           ${inRoom() ? renderTable() : ""}
           ${renderCombat()}
-          <div class="grid">
-            <div class="col">${renderWeapon()}${renderAbilities()}${cdef().order.map(k => MAIN[k]()).join("")}</div>
-            <div class="col">${renderArmour()}${renderRunes()}${renderStats()}${renderItems()}${renderShop()}${renderSaves()}${renderSkills()}${renderLog()}${renderNotes()}</div>
-          </div>
+          ${renderSheetGrid()}
         </main>`;
   }
 
@@ -51,4 +48,13 @@ export function render() {
   const nl = document.querySelector(".log");
   if (nl) nl.scrollTop = logScroll;
   for (const [id, top] of keepScroll) { const el = document.getElementById(id); if (el) el.scrollTop = top; }
+}
+
+// The class's panels, most important first: two columns on a wide screen, one on a narrow one
+function renderSheetGrid() {
+  const layout = sheetLayout();
+  const col = c => layout.filter(p => !c || p.col === c).map(p => PANELS[p.key]()).join("");
+  return matchMedia(NARROW).matches
+    ? `<div class="grid"><div class="col">${col(null)}</div></div>`
+    : `<div class="grid"><div class="col">${col("L")}</div><div class="col">${col("R")}</div></div>`;
 }

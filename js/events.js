@@ -7,12 +7,15 @@ import { render } from "./render/page.js";
 import { onField } from "./actions/sheet.js";
 import { handlers } from "./actions/index.js";
 import { closeRules, rulesEl } from "./rulebook.js";
+import { NARROW } from "./layout.js";
 
 const TEXT_UI = new Set(["newItem", "newSkill", "newName", "wearPick", "effStat", "caName", "ammo", "allyPick", "allyWho", "joinCode", "target", "allyTo", "enName",
   "bestQ", "bestText", "bName", "bAtk", "bDmg", "bNotes", "bAc", "enAc", "initIn", "bInit", "bATT", "bSTR", "bRNG", "bMGC", "bPRA", "bAGI"]);
 let textT = null;
 
 export function bindEvents() {
+  // Wide screens show the sheet in two columns and narrow ones in one, so redraw when the width crosses over
+  matchMedia(NARROW).addEventListener("change", () => render());
 
   document.addEventListener("click", e => {
     const b = e.target.closest("[data-act]");
