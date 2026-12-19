@@ -133,6 +133,7 @@
 .custom-armour { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 0.82rem; color: var(--muted); }
 .custom-armour input[type="text"] { flex: 1; min-width: 8em; }
 .custom-armour input[type="number"] { width: 3.4em; }
+.custom-armour #u-enHp { width: 4.6em; } /* room for 3-digit HP */
 .effects { display: flex; flex-direction: column; gap: 6px; }
 .effect { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 0.86rem; border: 1px solid var(--line); border-radius: 8px; padding: 5px 8px; background: var(--paper); }
 .effect .amt { font-family: var(--f-num); }
